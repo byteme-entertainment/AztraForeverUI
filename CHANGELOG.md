@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.98 Beta (latest)
+## 0.99 Beta (latest)
+
+- **Talents close in combat.** The red X on the talent window now works during a fight.
+- **Profession windows stay inside their frame.** If another addon raised the number of recipe rows, the extra rows no longer spill below the window.
+
+## 0.98 Beta
 
 - **Auction House rebuilt from the real client window.** One label per control (no more doubled price and bid labels), a working rarity dropdown, labelled search checkboxes, aligned column headers, money in its own footer. The Auction House stays off by default: turn it on in Settings > Windows.
 - **One bug report:** `/afui bug` (or `/afui report`) opens everything to copy and paste. Character, realm and guild names are removed.

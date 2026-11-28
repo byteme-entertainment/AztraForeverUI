@@ -1046,6 +1046,13 @@ local function updateWindow(w)
   local d = w.d
   local frame = w.frame
   if not frame:IsShown() then return end
+  -- another addon (taller profession windows) raised the row count: the client then draws rows below our window. Take the count back, hide the extras.
+  local extra = w.rows + 1
+  while g(d.rows .. extra) do g(d.rows .. extra):Hide(); extra = extra + 1 end
+  if _G[d.displayed] ~= w.rows and not w.fixingRows then
+    _G[d.displayed], _G[d.heightVar] = w.rows, ROW_H
+    w.fixingRows = true; _G[d.update](); w.fixingRows = nil
+  end
   -- the frame never changes size between pages (whatever the client did to it since the last update)
   if not InCombatLockdown() and (math.abs((frame:GetWidth() or 0) - FRAME_W) > 0.5 or math.abs((frame:GetHeight() or 0) - FRAME_H) > 0.5) then
     frame:SetWidth(FRAME_W); frame:SetHeight(FRAME_H)

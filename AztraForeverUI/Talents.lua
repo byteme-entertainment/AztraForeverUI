@@ -456,6 +456,7 @@ function Talents.Build()
   local host = _G.PlayerTalentFrame
   if W.win or not host or not AFUI.ModuleEnabled("talents") then return end -- Blizzard_TalentUI loads on demand: switched off, the client's own window stays
   local level = host:GetFrameLevel()
+  local clientClose = _G.PlayerTalentFrameCloseButton
   quiet(host)
   host:SetWidth(Talents.WIDTH); host:SetHeight(Talents.HEIGHT)
   host:SetFrameStrata("HIGH") -- over the action bars and the minimap, like the bag windows
@@ -535,10 +536,13 @@ function Talents.Build()
   title:SetText(TALENTS or "Talents")
   local drag = CreateFrame("Frame", nil, win); drag:SetFrameLevel(level + 21)
   drag:SetPoint("TOPLEFT", win, "TOPLEFT", 58, 0); drag:SetPoint("TOPRIGHT", win, "TOPRIGHT", -62, 0); drag:SetHeight(20)
-  local close = CreateFrame("Button", nil, win)
+  -- the client's own close button: its click runs secure code, so it also closes in combat (HideUIPanel called by an addon is refused there)
+  local close = clientClose
+  if close then close:SetParent(host); close:ClearAllPoints(); close:Show()
+  else close = CreateFrame("Button", nil, win); close:SetScript("OnClick", function() HideUIPanel(host) end) end
   close:SetWidth(28); close:SetHeight(28); close:SetPoint("TOPRIGHT", win, "TOPRIGHT", 0, 3); close:SetFrameLevel(level + 30)
+  close.afOverhang = true
   AFUI.SetButtonAtlas(close, { "redbutton-exit", "redbutton-exit-pressed", "redbutton-highlight", "redbutton-exit-disabled" })
-  close:SetScript("OnClick", function() HideUIPanel(host) end)
 
   -- Unspent Talents
   local ub = CreateFrame("Frame", nil, win); ub:SetFrameLevel(level + 8); ub:SetAllPoints(win)
