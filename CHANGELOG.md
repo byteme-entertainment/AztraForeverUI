@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.99 Beta (latest)
+## 0.99.1 Beta (latest)
+
+- **Spell damage per school.** The character window shows what every school gets, plus a row for each school with more (Fire, Shadow...). Hover "Spell Damage" to list all six.
+- **Leatrix Plus durability button** moved out of the stat list, next to the weapon slots.
+- **Profession windows with Leatrix Plus "Enhance professions".** Our layout now applies after it.
+
+## 0.99 Beta
 
 - **Talents close in combat.** The red X on the talent window now works during a fight.
 - **Profession windows stay inside their frame.** If another addon raised the number of recipe rows, the extra rows no longer spill below the window.

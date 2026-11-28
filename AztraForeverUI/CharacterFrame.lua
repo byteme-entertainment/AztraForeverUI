@@ -202,8 +202,23 @@ function CF.StatSections()
   if haste then add(mod, "Haste", pct(haste), "Haste", "Increases attack and casting speed.") end
   local expertise = call("GetExpertise")
   if expertise and expertise > 0 then add(mod, "Expertise", num(expertise), "Expertise", "Reduces the chance your attacks are dodged or parried.") end
-  local sd = maxSpell("GetSpellBonusDamage")
-  if sd and sd > 0 then add(mod, "Spell Damage", num(sd), "Spell Damage", "Increases the damage of your spells.") end
+  -- "Spell Damage" is what every school gets; a school with more (gear, talents) has its own row, and the tooltip lists all six
+  local schools, base, best = {}, nil, 0
+  for _, s in ipairs({ { 3, "Fire" }, { 6, "Shadow" }, { 5, "Frost" }, { 7, "Arcane" }, { 4, "Nature" }, { 2, "Holy" } }) do
+    local v = call("GetSpellBonusDamage", s[1])
+    if v then
+      schools[#schools + 1] = { name = s[2], v = v }
+      base, best = math.min(base or v, v), math.max(best, v)
+    end
+  end
+  if best > 0 then
+    local lines = { "Increases the damage of your spells." }
+    for _, s in ipairs(schools) do lines[#lines + 1] = s.name .. " " .. num(s.v) end
+    add(mod, "Spell Damage", num(base), "Spell Damage", (table.unpack or unpack)(lines))
+    for _, s in ipairs(schools) do
+      if s.v > base then add(mod, s.name .. " Damage", num(s.v), s.name .. " Damage", "Increases the damage of your " .. s.name .. " spells.") end
+    end
+  end
   local sh = call("GetSpellBonusHealing")
   if sh and sh > 0 then add(mod, "Spell Healing", num(sh), "Spell Healing", "Increases the healing of your spells.") end
   if (call("UnitPowerType", "player") or 0) == 0 then
@@ -234,6 +249,20 @@ function CF.StatSections()
     end
   end
   return out
+end
+
+-- Leatrix Plus "Show durability status": an unnamed button it puts in the old art's bottom right, which here is under the stat list. It goes
+-- left of the weapon slots.
+function CF.PlaceDurability(pd)
+  for _, c in ipairs({ pd:GetChildren() }) do
+    if c.GetPoint and not c:GetName() then
+      local point, rel, _, x, y = c:GetPoint(1)
+      if point == "BOTTOMRIGHT" and rel == _G.CharacterFrame and math.abs((x or 0) + 40) < 0.5 and math.abs((y or 0) - 80) < 0.5 then
+        c:ClearAllPoints(); c:SetPoint("RIGHT", _G.CharacterMainHandSlot, "LEFT", -14, 0)
+        c:SetFrameLevel(pd:GetFrameLevel() + 20)
+      end
+    end
+  end
 end
 
 ---------------------------------------------------------------- the window
@@ -488,6 +517,8 @@ local function setup()
     drag:SetPoint("TOPLEFT", cf, "TOPLEFT", 58, 0); drag:SetPoint("TOPRIGHT", cf, "TOPRIGHT", -62, 0); drag:SetHeight(20); drag:SetFrameLevel(base + 26)
     AFUI.WinKit.makeMovable(cf, drag, "character")
   end
+
+  pd:HookScript("OnShow", CF.PlaceDurability) -- Leatrix makes its button after us, so look every time
 
   ------------------------------------------------------------ the paper doll: panes, slots, model, stat list (everything a child of PaperDollFrame)
   local general = atlasTexture(pd, "BACKGROUND", "ui-character-info-general-bg-c60")

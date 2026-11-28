@@ -1335,14 +1335,15 @@ local function restyle(key)
   hooksecurefunc(d.update, function() updateWindow(w) end)
   local setSel = key == "trade" and "TradeSkillFrame_SetSelection" or "CraftFrame_SetSelection"
   if type(_G[setSel]) == "function" then hooksecurefunc(setSel, function() updateWindow(w) end) end
-  frame:HookScript("OnShow", function(self)
+  local function onShow(self)
     if not InCombatLockdown() then P.Place(self); self:Raise() end
     if C_Timer and C_Timer.After then C_Timer.After(0, function() if self:IsShown() then P.Place(self) end end) end -- once more after the panel manager
     P.UpdateTabs(w.tabs, P.TabList(P.Classify(P.ReadLines())), nil)
     onCraftingShow()
     updateWindow(w)
-  end)
-  if frame:IsShown() then onCraftingShow(); updateWindow(w) end
+  end
+  frame:HookScript("OnShow", onShow)
+  if frame:IsShown() then onShow(frame) end
 end
 
 P.windows = {}
@@ -1389,7 +1390,8 @@ function P.Setup()
 end
 
 AFUI.On("UPDATE_BINDINGS", function() if overview then bindKey() end end)
-AFUI.On("ADDON_LOADED", function() tryRestyle() end)
+-- one frame later: other addons that reshape these windows when they load (Leatrix Plus "Enhance professions") run first, ours is the last word
+AFUI.On("ADDON_LOADED", function() if C_Timer and C_Timer.After then C_Timer.After(0, tryRestyle) else tryRestyle() end end)
 local function refresh() bookCache = nil; if overview and overview:IsShown() then P.RefreshOverview() end end
 -- a skill went up: every shown page re-reads its rank (the bar plays the skill-up when the same skill's rank is higher than the last one drawn)
 local function refreshWindows() for _, w in pairs(P.windows) do if w.frame:IsShown() then updateWindow(w) end end end
