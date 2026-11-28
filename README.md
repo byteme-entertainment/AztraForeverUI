@@ -1,6 +1,6 @@
 # Aztra's Forever UI
 
-> **Version 0.97 Beta.** This addon was specifically designed for **Crusader-Storm**. It is a public beta: please report anything odd. [Download the latest version](https://github.com/byteme-entertainment/AztraForeverUI/releases/latest) · [Changelog](CHANGELOG.md)
+> **Version 0.98 Beta.** This addon was specifically designed for **Crusader-Storm**. It is a public beta: please report anything odd. [Download the latest version](https://github.com/byteme-entertainment/AztraForeverUI/releases/latest) · [Changelog](CHANGELOG.md)
 
 **Make World of Warcraft: The Burning Crusade Classic look and play like Blizzard's *WoW: Forever UI*.**
 
@@ -89,6 +89,8 @@ Example: a Resto Druid picks the list *Healer: Resto Druid HoTs*, mode *Only lis
 | Command | What it does |
 | --- | --- |
 | `/afui` or `/afui config [page]` | Open the settings window (pages: general, actionbars, chat, tooltips, nameplates, tracker, about). |
+| `/afui bug` (or `/afui report`) | One report to copy and paste when something is wrong: version, client, screen, class and level, addons, switches, errors, the open window's diagnostics. No character, realm or guild name. |
+| `/afui dump [on\|off\|clear]` | Save the real layout of the open mail, trainer, auction, bank, vendor or possess bar window for the author (`on`: each one as you open it). Names and mail text are stored as lengths only. |
 | `/afui help` | List every command. |
 | `/afui wizard` | Run the first-time setup again (UI scale, nameplates, clashing addons). |
 | `/afui keybind` | Quick Keybind Mode: hover an action button and press a key. |

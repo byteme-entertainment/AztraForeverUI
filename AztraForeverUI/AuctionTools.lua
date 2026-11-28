@@ -145,11 +145,11 @@ end
 -- kind: the client's list name, the row family, how many rows, its scroll frame, and where each cell goes inside the row ({ x, w, align }).
 A.KINDS = {
   browse = { list = "list", prefix = "BrowseButton", n = 8, scroll = "BrowseScrollFrame", cols = {
-    name = { 44, 180, "LEFT" }, level = { 228, 32, "CENTER" }, time = { 262, 60, "CENTER" }, seller = { 326, 90, "LEFT" }, bid = { 420, 88, "RIGHT" }, buyout = { 512, 86, "RIGHT" } } },
+    name = { 44, 162, "LEFT" }, level = { 210, 36, "CENTER" }, time = { 248, 76, "CENTER" }, seller = { 330, 84, "LEFT" }, bid = { 420, 88, "RIGHT" }, buyout = { 512, 86, "RIGHT" } } },
   bid = { list = "bidder", prefix = "BidButton", n = 9, scroll = "BidScrollFrame", cols = {
-    name = { 44, 236, "LEFT" }, level = { 284, 36, "CENTER" }, time = { 324, 66, "CENTER" }, buyout = { 394, 146, "RIGHT" }, status = { 544, 96, "CENTER" }, bid = { 644, 122, "RIGHT" } } },
+    name = { 44, 236, "LEFT" }, level = { 284, 36, "CENTER" }, time = { 324, 76, "CENTER" }, buyout = { 404, 136, "RIGHT" }, status = { 544, 96, "CENTER" }, bid = { 644, 122, "RIGHT" } } },
   mine = { list = "owner", prefix = "AuctionsButton", n = 9, scroll = "AuctionsScrollFrame", cols = {
-    name = { 44, 186, "LEFT" }, time = { 232, 66, "CENTER" }, seller = { 300, 116, "LEFT" }, bid = { 420, 134, "RIGHT" } } },
+    name = { 44, 168, "LEFT" }, time = { 218, 76, "CENTER" }, seller = { 298, 118, "LEFT" }, bid = { 420, 114, "RIGHT" } } },
 }
 A.KIND_ORDER = { "browse", "bid", "mine" }
 
@@ -405,33 +405,30 @@ function A.Build()
   A.frames = f
   local browse, bid, mine = _G.AuctionFrameBrowse, _G.AuctionFrameBid, _G.AuctionFrameAuctions
   if browse then
-    f.history = button("AFUI_AHHistory", browse, "v", 22, 22, "Your last searches.", function() A.ToggleHistory() end)
+    f.history = button("AFUI_AHHistory", browse, "Recent", 62, 22, "Your last searches.", function() A.ToggleHistory() end)
     local pop = CreateFrame("Frame", "AFUI_AHHistoryList", browse)
     pop:SetFrameStrata("DIALOG"); pop:SetWidth(180); pop.afOwn = true; pop.rows = {}
     if AFUI.WinKit and AFUI.WinKit.panel then AFUI.WinKit.panel(pop) end
     pop:Hide(); f.pop = pop
-    f.lvl = label(browse, "AFUI_AHLvlLabel", "Lvl", "GameFontNormalSmall"); f.dash = label(browse, "AFUI_AHDash", "-", "GameFontNormal", "CENTER")
     f.perUnit = check("AFUI_AHPerUnit", browse, "Prices per unit", "ahPerUnit", "Bid and buyout show the price of one item; the stack's total goes under it.")
     f.hideOwn = check("AFUI_AHHideOwn", browse, "Fade my auctions", "ahHideOwn", "Your own auctions in the results are faded.")
     f.page = label(browse, "AFUI_AHPage", "", "GameFontHighlightSmall", "CENTER")
-    f.bidLabel = label(browse, "AFUI_AHBidLabel", "Bid:", "GameFontNormal")
-    f.buyoutHead = button("AFUI_AHBuyoutHeader", browse, "Buyout", 90, 18, "The price to buy the stack at once.", function()
-      if type(_G.AuctionFrame_SetSort) == "function" then pcall(AuctionFrame_SetSort, "list", "buyout") end
-    end)
-    if AFUI.WinKit and AFUI.WinKit.header then AFUI.WinKit.header(f.buyoutHead) end
-    f.buyoutHead.afTip = "Sort by buyout."
+    -- a header like the client's own (no red button art under it)
+    local head = CreateFrame("Button", "AFUI_AHBuyoutHeader", browse)
+    head.afOwn = true; head:SetWidth(114); head:SetHeight(18)
+    local text = head:CreateFontString("AFUI_AHBuyoutHeaderText", "ARTWORK", "GameFontHighlightSmall"); text.afOwn = true
+    head:SetFontString(text); head:SetText("Buyout")
+    if AFUI.WinKit and AFUI.WinKit.header then AFUI.WinKit.header(head) end
+    head:SetScript("OnClick", function() if type(_G.AuctionFrame_SetSort) == "function" then pcall(AuctionFrame_SetSort, "list", "buyout") end end)
+    head:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Sort by buyout.", 1, 1, 1, 1, true); GameTooltip:Show() end)
+    head:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.buyoutHead = head
   end
   if mine then
     f.summary = label(mine, "AFUI_AHSummary", "", "GameFontHighlightSmall")
     f.undercut = button("AFUI_AHUndercut", mine, "Undercut", 76, 26, "Sets the buyout 1 copper under the cheapest buyout of this item in your last search.", function() A.DoUndercut() end)
     f.warn = label(mine, "AFUI_AHDepositWarn", "The deposit is lost if the auction ends unsold.", "GameFontDisableSmall")
-    f.depositLabel = label(mine, "AFUI_AHDepositLabel", "Deposit:", "GameFontNormalSmall")
-    f.itemLabel = label(mine, "AFUI_AHItemLabel", "Item", "GameFontNormalSmall")
-    f.stackLabel = label(mine, "AFUI_AHStackLabel", "Stack size", "GameFontNormalSmall")
-    f.stacksLabel = label(mine, "AFUI_AHStacksLabel", "Stacks", "GameFontNormalSmall")
-    f.durLabel = label(mine, "AFUI_AHDurationLabel", "Duration", "GameFontNormalSmall")
-    f.startLabel = label(mine, "AFUI_AHStartLabel", "Starting price", "GameFontNormalSmall")
-    f.buyoutLabel = label(mine, "AFUI_AHBuyoutLabel", "Buyout price", "GameFontNormalSmall")
+    f.noDeposit = label(mine, "AFUI_AHNoDeposit", "-", "GameFontHighlightSmall")
   end
   return f
 end

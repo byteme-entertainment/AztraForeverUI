@@ -132,13 +132,14 @@ function N.Sweep(host, o)
 end
 
 -- The sweep rows of the hosts (names) as printable lines, one per thing: action, kind, name, text.
-function N.ReportLines(hosts)
+-- safe (optional, the bug report): (text, name) -> what may be printed instead of a row's text.
+function N.ReportLines(hosts, safe)
   local lines = {}
   for _, h in ipairs(hosts) do
     local rows = N.sweeps[h]
     if rows then
       lines[#lines + 1] = h .. ": " .. #rows .. " things looked at"
-      for _, r in ipairs(rows) do lines[#lines + 1] = string.format("  %-8s %-10s %s%s", r.action, r.kind, r.name, r.text and (' "' .. r.text .. '"') or "") end
+      for _, r in ipairs(rows) do lines[#lines + 1] = string.format("  %-8s %-10s %s%s", r.action, r.kind, r.name, r.text and (' "' .. (safe and safe(r.text, r.name) or r.text) .. '"') or "") end
     else lines[#lines + 1] = h .. ": not skinned (nothing swept)" end
   end
   return lines

@@ -273,17 +273,31 @@ local function windowName(chat)
   return tab and tab.GetText and tab:GetText() or n
 end
 
+function C.Fill(f, text, titleText)
+  f.text = text
+  f.title:SetText(titleText)
+  f.edit:SetText(text)
+  f:Show()
+end
+
+-- A long text (the bug report) in the same window, all of it selected: Ctrl+C copies it.
+function C.ShowText(text, titleText)
+  local f = C.CopyWindow()
+  if not f then return end
+  C.Fill(f, text, titleText)
+  f.scroll:SetVerticalScroll(0)
+  f.edit:SetFocus(); f.edit:HighlightText()
+  return f
+end
+
 -- Shows the last lines of `chat` (default: the General window) selectable in a scrollable window.
 function C.ShowCopy(chat)
   chat = chat or _G.ChatFrame1
   local f = C.CopyWindow()
   if not (f and chat) then return end
   local lines = C.Lines(chat)
-  local text = table.concat(lines, "\n")
-  f.text, f.lines = text, #lines
-  f.title:SetText("Copy Chat - " .. windowName(chat))
-  f.edit:SetText(text)
-  f:Show()
+  f.lines = #lines
+  C.Fill(f, table.concat(lines, "\n"), "Copy Chat - " .. windowName(chat))
   f.scroll:SetVerticalScroll(f.scroll:GetVerticalScrollRange() or 0) -- newest line in view
   f.edit:SetFocus(); f.edit:HighlightText(0, 0)
   return f

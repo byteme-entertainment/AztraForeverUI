@@ -1079,34 +1079,133 @@ function A.QuestieReport()
   return r
 end
 
----------------------------------------------------------------- /afui report
--- One line with everything worth pasting into a bug report (version, client, last audit, errors, blocked actions, Questie), in the copy box.
--- shortcut: one line because the copy box's EditBox is single-line; fine for a report this size.
+---------------------------------------------------------------- /afui bug
+-- Everything worth pasting into a bug report, one fact a line, in the copy window. Never a character, realm, guild or account name.
+A.BUG_CAP, A.BUG_LINE = 16000, 1500 -- one line holds a whole list of switches
+
+local function call(fn, ...)
+  local f = _G[fn]
+  if type(f) ~= "function" then return end
+  local ok, a, b, c = pcall(f, ...)
+  if ok then return a, b, c end
+end
+
+-- One printable line: no colour codes or pipes (the edit box reads them), no account folder, none of `names`.
+function A.Scrub(s, names)
+  s = tostring(s):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|", "/"):gsub("([Aa][Cc][Cc][Oo][Uu][Nn][Tt][\\/])[^\\/]+", "%1<account>")
+  for _, n in ipairs(names or {}) do s = s:gsub((n:gsub("%p", "%%%0")), "<name>") end
+  return s
+end
+
+local function addonList()
+  local C = _G.C_AddOns
+  local count = (C and C.GetNumAddOns) or _G.GetNumAddOns
+  local info, loaded = (C and C.GetAddOnInfo) or _G.GetAddOnInfo, (C and C.IsAddOnLoaded) or _G.IsAddOnLoaded
+  local out = {}
+  if not (count and info and loaded) then return out end
+  for i = 1, count() do
+    local name = info(i)
+    if name and loaded(i) then out[#out + 1] = name end
+  end
+  return out
+end
+
+-- { title, lines builder } for the windows we diagnose that are open right now.
+local function openWindows()
+  local D, out, labels = AFUI.Dump, {}, nil
+  local function safe(text, name) -- a swept row's text only when it is one of the client's static labels
+    if D and not D.Sensitive(name) then
+      labels = labels or D.Labels()
+      if labels[(text:gsub("[%s:]+$", ""))] then return text end
+    end
+    return "<" .. #text .. " bytes>"
+  end
+  local function open(title, frames, module)
+    for _, n in ipairs(frames) do
+      local f = _G[n]
+      if f and f.IsShown and f:IsShown() then
+        out[#out + 1] = { title, function()
+          if f.afNpc and module then return module.Lines(safe) end
+          return { "open, the client's own window (our skin is not on it)" }
+        end }
+        return
+      end
+    end
+  end
+  open("mail window", { "MailFrame", "OpenMailFrame" }, AFUI.MailFrame)
+  open("trainer window", { "ClassTrainerFrame" }, AFUI.TrainerFrame)
+  open("auction house", { "AuctionFrame" }, AFUI.AuctionFrame)
+  local Q = AFUI.QuestLog
+  if Q and Q.IsOpen and select(2, pcall(Q.IsOpen)) == true then out[#out + 1] = { "quest log / map", Q.DiagLines } end
+  return out
+end
+
 function A.BuildReport()
-  local parts = {}
-  local function add(s) parts[#parts + 1] = s end
+  local names = AFUI.Dump and AFUI.Dump.Names() or {}
+  local lines = {}
+  local function add(s) lines[#lines + 1] = cut(A.Scrub(s, names), A.BUG_LINE) end -- scrubbed before the cut: no half name survives it
+  local function section(title, build)
+    add("== " .. title)
+    local ok, out = pcall(build)
+    if not ok then add("report failed: " .. tostring(out)); return end
+    for _, l in ipairs(out or {}) do add(l) end
+  end
   local gv = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-  local ver, build = gv and gv("AztraForeverUI", "Version") or "?", select(2, GetBuildInfo())
-  add("AFUI " .. tostring(ver) .. " client " .. tostring(build))
+  local version, build, _, toc = GetBuildInfo()
+  add("AFUI " .. tostring(gv and gv("AztraForeverUI", "Version") or "?") .. " bug report")
+  add("client " .. tostring(version) .. " build " .. tostring(build) .. " interface " .. tostring(toc) .. " locale " .. tostring(call("GetLocale") or "?"))
+  local pw, ph = call("GetPhysicalScreenSize")
+  local res = pw and (pw .. "x" .. ph) or call("GetCVar", "gxWindowedResolution") or call("GetCVar", "gxResolution") or "?"
+  add("resolution " .. tostring(res) .. ", ui scale " .. string.format("%.3f", m(UIParent, "GetEffectiveScale") or 1)
+    .. " (uiScale cvar " .. tostring(call("GetCVar", "uiScale") or "?") .. "), UIParent " .. r1(m(UIParent, "GetWidth") or 0) .. "x" .. r1(m(UIParent, "GetHeight") or 0))
+  local _, class = call("UnitClass", "player")
+  add("class " .. tostring(class or "?") .. " level " .. tostring(call("UnitLevel", "player") or "?"))
+
   local a = db()
-  local p, all = a and a.problems or {}, a and a.errors or {}
-  local e = {} -- the saved log keeps errors across sessions: only this session's are news
+  local all = errors() -- the saved log keeps errors across sessions: only this session's are news
+  local e = {}
   for _, x in ipairs(all) do if x.s == SESSION then e[#e + 1] = x end end
-  add("audit: " .. (a and #(a.steps or {}) or 0) .. " steps, " .. #p .. " problems, " .. #e .. " errors this session (" .. (#all - #e) .. " older)")
-  for i = 1, math.min(#p, 12) do add("P" .. i .. " " .. cut(p[i], 110)) end
-  for i = 1, math.min(#e, 3) do add("E" .. i .. " x" .. e[i].count .. " " .. cut(e[i].msg, 140)) end
+  add("== " .. #e .. " errors this session (" .. (#all - #e) .. " older)")
+  for i = 1, math.min(#e, 10) do add("E" .. i .. " x" .. e[i].count .. " " .. e[i].msg) end
   local T = AFUI.Taint and AFUI.Taint.log or {}
-  add("blocked: " .. #T)
-  for i = math.max(1, #T - 2), #T do add("B" .. i .. " " .. T[i].event .. " " .. T[i].func) end
-  local q = A.Questie and A.Questie() or {}
-  add("Questie loaded=" .. tostring(q.loaded) .. " shown=" .. tostring(q.shown) .. " onScreen=" .. tostring(q.onScreen))
-  return table.concat(parts, " | ")
+  add("== blocked: " .. #T)
+  for i, b in ipairs(T) do add("B" .. i .. " " .. b.event .. " " .. b.func) end
+  local AC = AFUI.AddonCompat
+  if AC then section("compat and module switches", function() return AC.Report(false) end) end
+  section("addons loaded", function()
+    local list, out = addonList(), {}
+    for i = 1, #list, 6 do out[#out + 1] = table.concat(list, ", ", i, math.min(i + 5, #list)) end
+    return out
+  end)
+  for _, w in ipairs(openWindows()) do section(w[1], w[2]) end -- the long ones from here on: the cap cuts the tail
+  section("bars", A.BarLines)
+  local p = a and a.problems or {}
+  section("audit: " .. (a and #(a.steps or {}) or 0) .. " steps, " .. #p .. " problems", function()
+    local out = {}
+    for i = 1, math.min(#p, 12) do out[i] = "P" .. i .. " " .. p[i] end
+    return out
+  end)
+  section("Questie", function()
+    local q = A.Questie()
+    return { "loaded=" .. tostring(q.loaded) .. " shown=" .. tostring(q.shown) .. " onScreen=" .. tostring(q.onScreen) }
+  end)
+
+  if AFUI.AnchorCompat then section("anchors", function() return AFUI.AnchorCompat.Report(false) end) end
+
+  -- cut at a line end, so the box holds it and no character is split
+  local out, size = {}, 0
+  for _, l in ipairs(lines) do
+    size = size + #l + 1
+    if size > A.BUG_CAP - 40 then out[#out + 1] = "... (report cut: too long)"; break end
+    out[#out + 1] = l
+  end
+  return table.concat(out, "\n")
 end
 
 function A.ReportBox()
   local text = A.BuildReport()
   local C = AFUI.ChatQoL
-  if C and C.OpenUrl then C.OpenUrl(text, "Bug report", "Press Ctrl+C, paste it to Aztra, then Esc") else say(text) end
+  if not (C and C.ShowText and C.ShowText(text, "Bug report - Ctrl+C, paste it to Aztra, Esc")) then say(text) end
   return text
 end
 
@@ -1115,7 +1214,8 @@ local Slash = AFUI.Slash
 Slash.Register("audit", function(rest) if rest:lower() == "report" then A.Report() else A.Start(false) end end,
   "check every window one by one (add 'report' to print the last result)", "/afui audit [report]")
 Slash.Register("shots", function() A.Start(true) end, "the audit, with a screenshot of each window")
-Slash.Register("report", function() A.ReportBox() end, "one line to copy and paste when something is wrong (version, errors, blocked actions)", "/afui report")
+Slash.Register("bug", function() A.ReportBox() end, "one report to copy and paste when something is wrong (version, errors, open window, addons; no names)", "/afui bug")
+Slash.Register("report", function() A.ReportBox() end, "the same as /afui bug", "/afui report")
 Slash.Register("questie", function() A.QuestieReport() end, "why Questie's tracker might not show")
 Slash.Register("npdebuffs", function() AFUI.NameplateAuras.Toggle() end, "turn your debuffs on enemy nameplates on or off")
 Slash.Register("resetwindows", function() AFUI.WinKit.resetWindows(); say("Window positions reset.") end, "put every window back at its default spot")
@@ -1202,7 +1302,8 @@ function A.PageLines()
 end
 
 -- /afui bars: each action bar from the bottom up as the player sees it: our bar key, the client's frame and first button, its action slot, its first key, and where it is.
-Slash.Register("bars", function()
+function A.BarLines()
+  local out = {}
   local rows = {
     { "main", "ActionButton1", "ACTIONBUTTON1" }, { "bottomleft", "MultiBarBottomLeftButton1", "MULTIACTIONBAR1BUTTON1" },
     { "bottomright", "MultiBarBottomRightButton1", "MULTIACTIONBAR2BUTTON1" }, { "right", "MultiBarRightButton1", "MULTIACTIONBAR3BUTTON1" },
@@ -1213,7 +1314,11 @@ Slash.Register("bars", function()
     local b = _G[r[2]]
     local act = b and ((b.GetAttribute and b:GetAttribute("action")) or (ActionButton_GetPagedID and ActionButton_GetPagedID(b))) or "?"
     local key = GetBindingKey and GetBindingKey(r[3]) or "-"
-    say(string.format("bar %s (%s): shown=%s x=%.0f y=%.0f action=%s key=%s", r[1], r[2], tostring(f and f:IsShown()), f and f:GetLeft() or -1, f and f:GetBottom() or -1, tostring(act), tostring(key)))
+    out[#out + 1] = string.format("bar %s (%s): shown=%s x=%.0f y=%.0f action=%s key=%s", r[1], r[2], tostring(f and f:IsShown()), f and f:GetLeft() or -1, f and f:GetBottom() or -1, tostring(act), tostring(key))
   end
-  for _, l in ipairs(A.PageLines()) do say(l) end
+  for _, l in ipairs(A.PageLines()) do out[#out + 1] = l end
+  return out
+end
+Slash.Register("bars", function()
+  for _, l in ipairs(A.BarLines()) do say(l) end
 end, "each action bar from the bottom up with its slot and first key (for bar order reports)", "/afui bars")

@@ -490,7 +490,7 @@ end
 AFUI.On("UPDATE_BINDINGS", Q.BindKeys)
 
 -- /afui qlog: one line per fact, "qlog: ..." in chat; returns the lines.
-function Q.Diag()
+function Q.DiagLines()
   local function sh(f) return f and (f:IsShown() and "shown" or "hidden") or "missing" end
   local db = AztraForeverUICharDB or {}
   local out = {
@@ -499,6 +499,10 @@ function Q.Diag()
     "saved questPanelOpen=" .. tostring(db.questPanelOpen) .. " worldMapMaximized=" .. tostring(db.worldMapMaximized),
     "WorldMapPanelOpen=" .. tostring(AFUI.WorldMapPanelOpen()) .. " WorldMapPanelVisible=" .. tostring(AFUI.WorldMapPanelVisible()) .. " Q.IsOpen=" .. tostring(Q.IsOpen()),
   }
+  return out
+end
+function Q.Diag()
+  local out = Q.DiagLines()
   for _, l in ipairs(out) do AFUI.Print("qlog: " .. l) end
   return out
 end

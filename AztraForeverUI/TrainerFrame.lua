@@ -300,7 +300,7 @@ local function anchors(o)
   return table.concat(out, "; ")
 end
 -- /afui trainerreport: for each key element its parent, anchors, rect and whether it is inside the window (and its plate), then the problems found and the errors.
-function T.Report()
+function T.Lines()
   local f, lines = _G.ClassTrainerFrame, {}
   if not (f and f.afNpc and T.L) then lines[1] = "trainer window: not skinned (Blizzard_TrainerUI not loaded yet, or the module is off)"
   else
@@ -319,6 +319,10 @@ function T.Report()
   end
   for k, why in pairs(T.problems) do lines[#lines + 1] = "problem: " .. k .. " was " .. why end
   for tag, err in pairs(T.errors) do lines[#lines + 1] = "error in step " .. tag .. ": " .. err end
+  return lines
+end
+function T.Report()
+  local lines = T.Lines()
   if AFUI.Print then for _, l in ipairs(lines) do AFUI.Print(l) end end
   return lines
 end

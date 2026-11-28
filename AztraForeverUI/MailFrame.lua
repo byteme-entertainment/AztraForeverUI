@@ -562,8 +562,8 @@ function M.Setup()
 end
 
 -- /afui mailreport: what the sweep hid / kept / reused on each mail page, one line per thing (paste it when a mail window looks wrong on a real client).
-function M.Report()
-  local lines = AFUI.NpcKit.ReportLines({ "InboxFrame", "SendMailFrame", "OpenMailFrame" })
+function M.Lines(safe)
+  local lines = AFUI.NpcKit.ReportLines({ "InboxFrame", "SendMailFrame", "OpenMailFrame" }, safe)
   for n, l in pairs(M.labels) do lines[#lines + 1] = "label " .. n .. ": " .. ((l.afOwn and "created by us") or "the client's own, reused") end
   -- the money controls: found structurally (name, parent, visibility), or missing
   local f = M.money.found or {}
@@ -577,6 +577,10 @@ function M.Report()
     end
   end
   for tag, err in pairs(M.errors or {}) do lines[#lines + 1] = "error in step " .. tag .. ": " .. err end
+  return lines
+end
+function M.Report()
+  local lines = M.Lines()
   if AFUI.Print then for _, l in ipairs(lines) do AFUI.Print(l) end end
   return lines
 end

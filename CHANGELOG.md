@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.97 Beta (latest)
+## 0.98 Beta (latest)
+
+- **Auction House rebuilt from the real client window.** One label per control (no more doubled price and bid labels), a working rarity dropdown, labelled search checkboxes, aligned column headers, money in its own footer. The Auction House stays off by default: turn it on in Settings > Windows.
+- **One bug report:** `/afui bug` (or `/afui report`) opens everything to copy and paste. Character, realm and guild names are removed.
+- **`/afui dump`** saves the real layout of an open window, so layout problems can be fixed from your client. Names and mail text are stored as lengths only.
+
+## 0.97 Beta
 
 - **Trainer window fixed.** The skill list, its scroll bar and the skill texts were drawn outside the window. Every part is now placed inside the window and re-placed whenever the client reorders the list; the cost no longer collides with the coins. `/afui trainerreport` prints where each part is for bug reports. The vendor window also gets a guard so names and prices cannot drift out of their row.
 

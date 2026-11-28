@@ -1,13 +1,13 @@
 -- Forever's Auction House over Blizzard's own AuctionFrame (NpcKit.lua): metal portrait frame showing the auctioneer, "Auction House" as the title, the Browse / Bids / Auctions tabs under
--- the frame, and a layout of our own for each page, 832 x 462 (A.LAYOUT is the one table: the code places from it, the specs check it):
---   Browse    search row (name + history, level range, quality, usable, Search / Reset) | filter column + three toggles | sort headers over 8 result rows | pager | Bid price, Bid / Buyout / Close
---   Bids      sort headers over 9 rows | Bid price, Bid / Buyout / Close
---   Auctions  create panel (item, stack size, stacks, duration, starting and buyout price, deposit and its warning, Create / Undercut) | headers over 9 own auctions | value, Cancel / Close
--- The client's rows, item buttons, price inputs (gold / silver / copper boxes), duration radios and every script stay the client's; the text of each result row is drawn by AuctionTools.lua
--- from the client's own list API (so the columns line up with our headers and carry per-unit prices, time colours and our marks). Blizzard_AuctionUI loads on demand: skinned on its ADDON_LOADED.
--- Client facts (Gethe/wow-ui-source 2.5.3 Interface_TBC/AddOns/Blizzard_AuctionUI/Blizzard_AuctionUI.xml): AuctionFrame 832 x 447 (pages AuctionFrameBrowse / Bid / Auctions), AuctionFrameTab1..3,
--- Browse: AuctionFilterButton1..15 + BrowseFilterScrollFrame, BrowseButton1..8 + BrowseScrollFrame, the five Browse*Sort headers, BrowseName / MinLevel / MaxLevel, BrowseDropDown,
--- IsUsable / ShowOnPlayer check buttons; Bid: BidButton1..9, BidScrollFrame; Auctions: AuctionsButton1..9, AuctionsScrollFrame, AuctionsItemButton, the create / cancel buttons.
+-- the frame, and a layout of our own for each page, 832 x 480 (A.LAYOUT is the one table: the code places from it, the specs check it):
+--   Browse    search row (name + Recent, level range, rarity, usable / display on character, Search / Reset) | filter column + two toggles | sort headers over 8 result rows | pager
+--   Bids      sort headers over 9 rows
+--   Auctions  sell panel (item, stack size, number of stacks, duration, price type, starting and buyout price, deposit and its warning, Create / Undercut) | headers over 9 own auctions
+--   footer    the player's money bottom left (every page), then the page's bid price / summary and its buttons
+-- Every control, label, price input, radio and script is the CLIENT's (one label per control: its own); we add only what it has not (two toggles, Recent, Undercut, the buyout header,
+-- the pager text, the summary and the deposit warning). The text of each result row is drawn by AuctionTools.lua from the client's own list API. The client re-sizes rows, headers and
+-- filter buttons in its update functions, so the layout is applied again after each of them (A.Relayout).
+-- Client frame tree: /afui dump of the real 2.5.3 client (tools/preview/auctiontree.lua). Blizzard_AuctionUI loads on demand: skinned on its ADDON_LOADED.
 AFUI = AFUI or {}
 local A = {}
 AFUI.AuctionFrame = A
@@ -19,7 +19,7 @@ local function join(...)
   return out
 end
 
-A.W, A.H = 832, 462
+A.W, A.H = 832, 480
 A.PAGES = { "AuctionFrameBrowse", "AuctionFrameBid", "AuctionFrameAuctions" }
 A.PAGE_TITLES = { "BrowseTitle", "BidTitle", "AuctionsTitle" } -- the page headings: the window title says it
 A.SORTS = { "BrowseQualitySort", "BrowseLevelSort", "BrowseDurationSort", "BrowseHighBidderSort", "BrowseCurrentBidSort", "BidQualitySort", "BidLevelSort", "BidDurationSort",
@@ -35,55 +35,57 @@ local function rows(prefix, n, x, y, w)
 end
 local function filters()
   local out = {}
-  for i = 1, 15 do out[i] = { "AuctionFilterButton" .. i, 14, 64 + (i - 1) * 20, 134, 20 } end
+  for i = 1, 15 do out[i] = { "AuctionFilterButton" .. i, 14, 80 + (i - 1) * 20, 134, 20 } end
   return out
 end
 A.LAYOUT = {
-  window = { { "~AuctionFrameMoneyFrame", 14, 444, 160, 14 } },
+  window = { { "~AuctionFrameMoneyFrame", 16, 450, 125, 13 } },
   browse = join({
-    { "BrowseName", 70, 32, 150, 22 }, { "AFUI_AHHistory", 230, 32, 22, 22 },
-    { "AFUI_AHLvlLabel", 262, 36, 22, 14 }, { "BrowseMinLevel", 288, 32, 30, 22 }, { "AFUI_AHDash", 322, 36, 8, 14 }, { "BrowseMaxLevel", 334, 32, 30, 22 },
-    { "~BrowseDropDown", 358, 30, 120, 32 }, { "IsUsableCheckButton", 520, 34, 20, 20 },
-    { "BrowseSearchButton", 640, 31, 86, 24 }, { "BrowseResetButton", 734, 31, 88, 24 },
-    { "plate:AFUI_AHFilterPlate", 10, 60, 168, 310 }, { "BrowseFilterScrollFrame", 14, 64, 134, 300 },
+    { "BrowseNameText", 74, 30, 140, 12 }, { "BrowseName", 74, 44, 140, 22 }, { "AFUI_AHHistory", 220, 44, 62, 22 },
+    { "BrowseLevelText", 290, 30, 84, 12 }, { "BrowseMinLevel", 292, 44, 30, 22 }, { "BrowseLevelHyphen", 329, 50, 8, 10 }, { "BrowseMaxLevel", 342, 44, 30, 22 },
+    { "BrowseDropDown", 374, 40, 140, 32 }, -- its "Rarity" label hangs above it (the client's own anchor)
+    { "IsUsableCheckButton", 522, 30, 20, 20 }, { "BrowseIsUsableText", 546, 35, 112, 10 },
+    { "ShowOnPlayerCheckButton", 522, 52, 20, 20 }, { "BrowseShowOnCharacterText", 546, 57, 112, 10 },
+    { "BrowseSearchButton", 662, 44, 76, 22 }, { "BrowseResetButton", 742, 44, 80, 22 },
+    { "plate:AFUI_AHFilterPlate", 10, 76, 168, 308 }, { "BrowseFilterScrollFrame", 14, 80, 134, 300 },
   }, filters(), {
-    { "AFUI_AHPerUnit", 12, 376, 20, 20 }, { "AFUI_AHHideOwn", 12, 398, 20, 20 }, { "ShowOnPlayerCheckButton", 12, 420, 20, 20 },
-    { "plate:AFUI_AHBrowsePlate", 186, 60, 636, 324 },
-    { "BrowseQualitySort", 190, 62, 226, 18 }, { "BrowseLevelSort", 416, 62, 36, 18 }, { "BrowseDurationSort", 452, 62, 62, 18 },
-    { "BrowseHighBidderSort", 514, 62, 94, 18 }, { "BrowseCurrentBidSort", 608, 62, 92, 18 }, { "AFUI_AHBuyoutHeader", 700, 62, 90, 18 },
-  }, rows("BrowseButton", 8, 190, 84, 600), {
-    { "BrowseScrollFrame", 190, 84, 600, 296 }, { "~BrowseNoResultsText", 190, 220, 600, 20 },
-    { "BrowsePrevPageButton", 186, 390, 28, 24 }, { "AFUI_AHPage", 218, 394, 200, 16 }, { "BrowseNextPageButton", 422, 390, 28, 24 },
-    { "AFUI_AHBidLabel", 186, 430, 34, 16 }, { "~BrowseBidPrice", 224, 424, 250, 24 },
-    { "BrowseBidButton", 574, 424, 80, 26 }, { "BrowseBuyoutButton", 658, 424, 80, 26 }, { "BrowseCloseButton", 742, 424, 80, 26 },
+    { "AFUI_AHPerUnit", 12, 390, 20, 20 }, { "AFUI_AHHideOwn", 12, 412, 20, 20 },
+    { "plate:AFUI_AHBrowsePlate", 186, 76, 636, 324 },
+    { "BrowseQualitySort", 190, 78, 210, 18 }, { "BrowseLevelSort", 400, 78, 36, 18 }, { "BrowseDurationSort", 436, 78, 80, 18 },
+    { "BrowseHighBidderSort", 516, 78, 92, 18 }, { "BrowseCurrentBidSort", 608, 78, 96, 18 }, { "AFUI_AHBuyoutHeader", 704, 78, 114, 18 },
+  }, rows("BrowseButton", 8, 190, 100, 600), {
+    { "BrowseScrollFrame", 190, 100, 600, 296 },
+    { "BrowsePrevPageButton", 186, 406, 28, 24 }, { "AFUI_AHPage", 218, 410, 200, 16 }, { "BrowseNextPageButton", 422, 406, 28, 24 },
+    { "~BrowseBidPrice", 224, 448, 176, 18 }, -- its "Bid" label hangs left of it
+    { "BrowseBidButton", 574, 444, 80, 26 }, { "BrowseBuyoutButton", 658, 444, 80, 26 }, { "BrowseCloseButton", 742, 444, 80, 26 },
   }),
   bid = join({
-    { "plate:AFUI_AHBidPlate", 10, 60, 812, 358 },
-    { "BidQualitySort", 14, 62, 284, 18 }, { "BidLevelSort", 298, 62, 40, 18 }, { "BidDurationSort", 338, 62, 70, 18 },
-    { "BidBuyoutSort", 408, 62, 150, 18 }, { "BidStatusSort", 558, 62, 100, 18 }, { "BidBidSort", 658, 62, 126, 18 },
-  }, rows("BidButton", 9, 14, 84, 770), {
-    { "BidScrollFrame", 14, 84, 770, 333 },
-    { "BidBidButton", 574, 424, 80, 26 }, { "BidBuyoutButton", 658, 424, 80, 26 }, { "BidCloseButton", 742, 424, 80, 26 },
+    { "plate:AFUI_AHBidPlate", 10, 76, 812, 360 },
+    { "BidQualitySort", 14, 78, 284, 18 }, { "BidLevelSort", 298, 78, 40, 18 }, { "BidDurationSort", 338, 78, 80, 18 },
+    { "BidBuyoutSort", 418, 78, 140, 18 }, { "BidStatusSort", 558, 78, 100, 18 }, { "BidBidSort", 658, 78, 160, 18 },
+  }, rows("BidButton", 9, 14, 100, 770), {
+    { "BidScrollFrame", 14, 100, 770, 333 }, { "~BidBidPrice", 224, 448, 176, 18 },
+    { "BidBidButton", 574, 444, 80, 26 }, { "BidBuyoutButton", 658, 444, 80, 26 }, { "BidCloseButton", 742, 444, 80, 26 },
   }),
   auctions = join({
-    { "plate:AFUI_AHSellPlate", 10, 60, 212, 358 }, { "plate:AFUI_AHMinePlate", 230, 60, 592, 358 },
-    { "AFUI_AHItemLabel", 14, 62, 60, 12 }, { "AuctionsItemButton", 14, 76, 37, 37 }, { "~AuctionsItemText", 58, 80, 160, 30 },
-    { "AFUI_AHStackLabel", 14, 120, 70, 14 }, { "AuctionsStackSizeEntry", 88, 116, 44, 22 }, { "AuctionsStackSizeMaxButton", 138, 116, 52, 22 },
-    { "AFUI_AHStacksLabel", 14, 146, 70, 14 }, { "AuctionsNumStacksEntry", 88, 142, 44, 22 }, { "AuctionsNumStacksMaxButton", 138, 142, 52, 22 },
-    { "AFUI_AHDurationLabel", 14, 172, 100, 12 },
-    { "AuctionsShortAuctionButton", 14, 186, 20, 20 }, { "AuctionsMediumAuctionButton", 14, 206, 20, 20 }, { "AuctionsLongAuctionButton", 14, 226, 20, 20 },
-    { "AFUI_AHStartLabel", 14, 250, 120, 12 }, { "~StartPrice", 14, 270, 190, 22 },
-    { "AFUI_AHBuyoutLabel", 14, 298, 120, 12 }, { "~BuyoutPrice", 14, 316, 190, 22 },
-    { "AFUI_AHDepositLabel", 14, 348, 48, 14 }, { "~AuctionsDepositMoneyFrame", 66, 348, 130, 14 }, { "AFUI_AHDepositWarn", 14, 366, 196, 22 },
-    { "AuctionsCreateAuctionButton", 14, 390, 124, 26 }, { "AFUI_AHUndercut", 142, 390, 76, 26 },
-    { "AuctionsQualitySort", 234, 62, 232, 18 }, { "AuctionsDurationSort", 466, 62, 68, 18 }, { "AuctionsHighBidderSort", 534, 62, 120, 18 }, { "AuctionsBidSort", 654, 62, 136, 18 },
-  }, rows("AuctionsButton", 9, 234, 84, 556), {
-    { "AuctionsScrollFrame", 234, 84, 556, 333 },
-    { "AFUI_AHSummary", 234, 430, 360, 16 }, { "AuctionsCancelAuctionButton", 606, 424, 132, 26 }, { "AuctionsCloseButton", 742, 424, 80, 26 },
+    { "plate:AFUI_AHSellPlate", 10, 76, 232, 360 }, { "plate:AFUI_AHMinePlate", 250, 76, 572, 360 },
+    { "AuctionsItemButton", 18, 82, 37, 37 }, { "AuctionsItemText", 62, 86, 174, 30 }, -- the slot's label, then the item's name
+    { "AuctionsStackSizeEntry", 22, 134, 44, 22 }, { "AuctionsStackSizeMaxButton", 76, 134, 80, 22 },
+    { "AuctionsNumStacksEntry", 22, 172, 44, 22 }, { "AuctionsNumStacksMaxButton", 76, 172, 80, 22 },
+    { "AuctionsDurationText", 18, 200, 140, 10 },
+    { "AuctionsShortAuctionButton", 18, 212, 20, 20 }, { "AuctionsMediumAuctionButton", 92, 212, 20, 20 }, { "AuctionsLongAuctionButton", 166, 212, 20, 20 },
+    { "PriceDropDown", 80, 236, 130, 32 }, -- its "Price" label hangs left of it
+    { "~StartPrice", 22, 282, 176, 18 }, { "~BuyoutPrice", 22, 316, 176, 18 },
+    { "AuctionsDepositText", 18, 352, 60, 12 }, { "~AuctionsDepositMoneyFrame", 82, 351, 120, 13 }, { "AFUI_AHNoDeposit", 82, 352, 60, 12 }, { "AFUI_AHDepositWarn", 18, 368, 220, 24 },
+    { "AuctionsCreateAuctionButton", 18, 402, 140, 26 }, { "AFUI_AHUndercut", 164, 402, 72, 26 },
+    { "AuctionsQualitySort", 254, 78, 216, 18 }, { "AuctionsDurationSort", 470, 78, 80, 18 }, { "AuctionsHighBidderSort", 550, 78, 124, 18 }, { "AuctionsBidSort", 674, 78, 144, 18 },
+  }, rows("AuctionsButton", 9, 254, 100, 536), {
+    { "AuctionsScrollFrame", 254, 100, 536, 333 },
+    { "AFUI_AHSummary", 254, 450, 340, 14 }, { "AuctionsCancelAuctionButton", 606, 444, 132, 26 }, { "AuctionsCloseButton", 742, 444, 80, 26 },
   }),
 }
--- the Bids page has its own bid box and label (same place as Browse's)
-A.LAYOUT.bid[#A.LAYOUT.bid + 1] = { "~BidBidPrice", 224, 424, 250, 24 }
+-- The client's own page labels (FontStrings of a page): kept, placed above and shown.
+A.LABELS = { "BrowseNameText", "BrowseLevelText", "BrowseIsUsableText", "BrowseShowOnCharacterText", "AuctionsItemText", "AuctionsDurationText", "AuctionsDepositText" }
 
 local function place(f, host, r, keepSize)
   f:ClearAllPoints(); f:SetPoint("TOPLEFT", host, "TOPLEFT", r[2], -r[3])
@@ -111,9 +113,60 @@ function A.Apply(page, host)
     else
       local keep = name:sub(1, 1) == "~"
       local f = _G[keep and name:sub(2) or name]
-      if f then place(f, host, r, keep) end
+      if f then
+        place(f, host, r, keep)
+        -- the client's dropdown is as wide as its three pieces say: the frame alone left its text and arrow outside the bar
+        if name:find("DropDown$") then local m = _G[name .. "Middle"]; if m then m:SetWidth(r[4] - 50) end end
+      end
     end
   end
+end
+
+-- The filter column: the client's tab art goes (its update shows it again and widens the buttons over the scroll bar).
+function A.Filters()
+  local sf = _G.BrowseFilterScrollFrame
+  local w = (sf and sf:IsShown()) and 134 or 160
+  for i = 1, 15 do
+    local b = _G["AuctionFilterButton" .. i]
+    if b then
+      b:SetWidth(w)
+      local nt = b.GetNormalTexture and b:GetNormalTexture(); if nt then nt:SetAlpha(0) end
+    end
+  end
+end
+
+-- A dash in the deposit line while the client's money frame shows no coin (an empty sell slot).
+function A.Deposit()
+  local none = _G.AFUI_AHNoDeposit
+  if not none then return end
+  local coins = false
+  for _, c in ipairs({ "Gold", "Silver", "Copper" }) do
+    local b = _G["AuctionsDepositMoneyFrame" .. c .. "Button"]
+    if b and b:IsShown() then coins = true end
+  end
+  if coins then none:Hide() else none:Show() end
+end
+
+-- Small fixes the layout table cannot say.
+local function extras()
+  for _, n in ipairs(A.LABELS) do
+    local t = _G[n]
+    if t then t:SetAlpha(1); t:Show(); if t.SetJustifyH then t:SetJustifyH("LEFT") end end
+  end
+  local none, p = _G.BrowseNoResultsText, _G.AFUI_AHBrowsePlate
+  if none and p then none:ClearAllPoints(); none:SetPoint("CENTER", p, "CENTER", 0, 0) end
+  local c = _G.BrowseSearchCountText; if c then c:SetAlpha(0) end -- the pager text says it
+  for _, n in ipairs({ "BrowsePrevPageButton", "BrowseNextPageButton" }) do -- "Prev" / "Next" run into the pager text: the arrows say it
+    local b = _G[n]
+    if b then for _, r in ipairs({ b:GetRegions() }) do if r:GetObjectType() == "FontString" then r:SetAlpha(0) end end end
+  end
+  local e, box = _G.AuctionsBuyoutErrorText, _G.BuyoutPrice -- under the buyout boxes: above them it runs into the starting price
+  if e and box then e:ClearAllPoints(); e:SetPoint("TOPLEFT", box, "BOTTOMLEFT", -2, -3) end
+end
+
+function A.Relayout()
+  for _, p in ipairs({ "window", "browse", "bid", "auctions" }) do A.Apply(p) end
+  extras(); A.Filters(); A.Deposit()
 end
 
 -- Every FontString the client draws straight on a page goes (its labels sit where the old layout had them); `keep` lists the dynamic ones that stay.
@@ -130,9 +183,9 @@ local function quiet(page, keep, name)
 end
 
 function A.Sweep()
-  quiet(_G.AuctionFrameBrowse, { BrowseNoResultsText = true, BrowseSearchDotsText = true, BrowseSearchCountText = true }, "browse")
+  quiet(_G.AuctionFrameBrowse, { BrowseNoResultsText = true, BrowseSearchDotsText = true }, "browse")
   quiet(_G.AuctionFrameBid, {}, "bid")
-  quiet(_G.AuctionFrameAuctions, { AuctionsItemText = true }, "auctions")
+  quiet(_G.AuctionFrameAuctions, {}, "auctions")
 end
 
 function A.Spec()
@@ -148,7 +201,7 @@ function A.Spec()
       "BidBidPriceGold", "BidBidPriceSilver", "BidBidPriceCopper", "StartPriceGold", "StartPriceSilver", "StartPriceCopper", "BuyoutPriceGold", "BuyoutPriceSilver", "BuyoutPriceCopper" },
     checks = { "IsUsableCheckButton", "ShowOnPlayerCheckButton" },
     slots = { "AuctionsItemButton" }, -- the item to sell: the bags' empty slot behind it
-    dropdowns = { "BrowseDropDown" },
+    dropdowns = { "BrowseDropDown", "PriceDropDown" },
     rows = join(seq("BrowseButton", 8), seq("BidButton", 9), seq("AuctionsButton", 9), seq("AuctionFilterButton", 15)),
     strip = join(seq("BrowseButton", 8), seq("BidButton", 9), seq("AuctionsButton", 9)), -- the name bar art of each result row
     scrolls = { { "BrowseFilterScrollFrameScrollBar", 4 }, { "BrowseScrollFrameScrollBar", 6 }, { "BidScrollFrameScrollBar", 6 }, { "AuctionsScrollFrameScrollBar", 6 } },
@@ -161,26 +214,44 @@ end
 function A.Before(f)
   for _, n in ipairs(A.PAGE_TITLES) do local t = _G[n]; if t and t.SetAlpha then t:SetAlpha(0) end end
   AFUI.NpcKit.Title(f, _G.BUTTON_LAG_AUCTIONHOUSE or "Auction House")
-  -- the filter column's own bars (AuctionFilterButton*: a brown tab art in the normal texture) go; the row glow marks the hover / selection
-  for i = 1, 15 do
-    local b = _G["AuctionFilterButton" .. i]
-    if b then local nt = b.GetNormalTexture and b:GetNormalTexture(); if nt then nt:SetAlpha(0) end end
-  end
   if AFUI.AuctionTools then AFUI.AuctionTools.Setup() end
   for _, p in ipairs({ "window", "browse", "bid", "auctions" }) do A.Apply(p) end
   A.Sweep()
-  local n = _G.BrowseNoResultsText; if n and n.SetJustifyH then n:SetJustifyH("CENTER") end
-  local it = _G.AuctionsItemText; if it and it.SetJustifyH then it:SetJustifyH("LEFT") end
+end
+
+-- The client's updates that move, resize or re-show what we laid out.
+A.UPDATES = { "AuctionFrameBrowse_Update", "AuctionFrameBid_Update", "AuctionFrameAuctions_Update", "AuctionFrameFilters_Update", "AuctionFrameTab_OnClick", "AuctionsRadioButton_OnClick" }
+
+-- Column headers, the client's and ours, in one style: small white text from the left.
+function A.Headers()
+  for _, n in ipairs(join(A.SORTS, { "AFUI_AHBuyoutHeader" })) do
+    local b = _G[n]
+    if b and b.SetNormalFontObject then
+      b:SetNormalFontObject(GameFontHighlightSmall)
+      local t = _G[n .. "Text"] or b:GetFontString()
+      if t then t:SetFontObject(GameFontHighlightSmall); t:ClearAllPoints(); t:SetPoint("LEFT", b, "LEFT", 8, 0) end
+    end
+  end
 end
 
 function A.After()
-  for _, p in ipairs({ "window", "browse", "bid", "auctions" }) do A.Apply(p) end -- WinKit.button sets its own height: the sizes of our layout go back on
-  for _, n in ipairs(A.PAGES) do local p = _G[n]; if p and not p.afSweepHook then p.afSweepHook = true; p:HookScript("OnShow", A.Sweep) end end -- the client may show its own pieces again
+  A.Headers()
+  A.Relayout() -- WinKit.button sets its own height: the sizes of our layout go back on
+  for _, n in ipairs(A.UPDATES) do if type(_G[n]) == "function" then hooksecurefunc(n, A.Relayout) end end
+  if type(_G.MoneyFrame_Update) == "function" then
+    hooksecurefunc("MoneyFrame_Update", function(who) if who == "AuctionsDepositMoneyFrame" or who == _G.AuctionsDepositMoneyFrame then A.Deposit() end end)
+  end
+  AFUI.On("NEW_AUCTION_UPDATE", A.Relayout) -- the stack and price type controls appear with an item
+  for _, n in ipairs(A.PAGES) do
+    local p = _G[n]
+    if p and not p.afSweepHook then p.afSweepHook = true; p:HookScript("OnShow", function() A.Sweep(); A.Relayout() end) end -- the client may show its own pieces again
+  end
 end
 
 -- /afui ahreport: what the sweep hid or kept on each Auction House page (paste it when a page looks wrong on a real client).
+function A.Lines(safe) return AFUI.NpcKit.ReportLines({ "AuctionFrameBrowse", "AuctionFrameBid", "AuctionFrameAuctions" }, safe) end
 function A.Report()
-  local lines = AFUI.NpcKit.ReportLines({ "AuctionFrameBrowse", "AuctionFrameBid", "AuctionFrameAuctions" })
+  local lines = A.Lines()
   if AFUI.Print then for _, l in ipairs(lines) do AFUI.Print(l) end end
   return lines
 end
