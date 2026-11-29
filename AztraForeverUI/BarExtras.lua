@@ -36,7 +36,10 @@ end
 -- Forever (camelot statustrackingbarconstants.lua:1-28, mainline statustrackingbar.xml:3-33,
 -- statustrackingmanageroverrides.lua:42-117): a 17 px container with the frame art and 19 dividers over a
 -- (width - 3) x 14 bar at BOTTOMLEFT 1,2. Only the highest-priority bar is shown (rep over XP).
-local HEIGHT, ADJUST, SEGMENTS = 17, 3, 20
+local HEIGHT, ADJUST, SEGMENTS = 17, 3, 40 -- SEGMENTS: the most a bar can have
+-- how many segments a bar `w` wide is cut into: 10 on a short one, Forever's 20, 40 on a long one
+local function SegmentsFor(w) if w < 450 then return 10 elseif w < 900 then return 20 end return 40 end
+AFUI.StatusSegments = SegmentsFor
 local REP_COLOR = { "red", "red", "orange", "yellow", "green", "green", "green", "green" } -- reputationbaroverrides.lua:2-12
 local function XpArt(n) return "ui-hud-experiencebar-" .. n .. "-c60" end
 
@@ -121,8 +124,10 @@ function sb.Resize()
   f:SetWidth(w); sb.bar:SetWidth(w - ADJUST)
   DrawTiled(sb.art, sb.over, "BORDER", XpArt("frame"), w, HEIGHT, 1)
   DrawTiled(sb.bg, sb.bar, "BACKGROUND", XpArt("background"), w - ADJUST, HEIGHT - ADJUST, 1)
-  for i, d in ipairs(sb.dividers) do -- PixelUtil.SetPoint at i * width / 20: whole pixels
-    d:ClearAllPoints(); d:SetPoint("LEFT", f, "LEFT", math.floor(i * w / SEGMENTS + 0.5), 0)
+  local n = SegmentsFor(w)
+  for i, d in ipairs(sb.dividers) do -- PixelUtil.SetPoint at i * width / segments: whole pixels
+    d:ClearAllPoints(); d:SetPoint("LEFT", f, "LEFT", math.floor(i * w / n + 0.5), 0)
+    Shown(d, i < n)
   end
   if sb.mode then sb.Update() end
   if kind == "xp" and AFUI.StatusBar2 then AFUI.StatusBar2.Resize() end -- both bars share the width

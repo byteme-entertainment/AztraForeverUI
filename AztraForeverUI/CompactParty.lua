@@ -9,16 +9,19 @@
 -- Defaults are the client's raid profile: 72 x 36, class colours, border, no power bar, no pets, Group sort, no health text.
 -- The 2.5.3 client ships the Interface\RaidFrame files; 2.4.3 has none of them and keeps flat fills.
 -- Secure frames: sizes, anchors, units and shown state change out of combat only (AFUI.RunOutOfCombat); the drawing is always safe.
+-- The plate itself (BuildPlate, LayoutPlate, the Draw functions, the border) is shared with RaidFrames.lua: each frame carries f.cfg, its owner's
+-- { settings, context (aura filters), preview, decorate (optional) }.
 AFUI = AFUI or {}
 local IS_243 = AFUI.IS_243
 local CP = { frames = {}, preview = false, POWER_H = 4, MEMBERS = 5, INSET = 4, BAND = 2, OUT_OF_RANGE_ALPHA = 0.55,
   MAX_BUFFS = 8, MAX_DEBUFFS = 8, MAX_DISPEL = 3, -- the icon pools; how many show is the filter's "Max icons" (AuraFilters.lua, 3 by default)
   SORT = { "Group", "Alphabetical" }, HEALTH_TEXT = { "None", "Health Remaining", "Health Lost", "Percentage" },
-  DEFAULTS = { useRaidStyle = false, frameWidth = 72, frameHeight = 36, sortBy = "Group", useHorizontal = false, displayBorder = true,
+  DEFAULTS = { useRaidStyle = false, frameWidth = 72, frameHeight = 36, sortBy = "Group", useHorizontal = false, displayBorder = true, backgroundOpacity = 0,
     displayPets = false, displayPowerBar = false, useClassColors = true, onlyDispellable = false, healthText = "None" } }
 AFUI.CompactParty = CP
 CP.settings = {}
 for k, v in pairs(CP.DEFAULTS) do CP.settings[k] = v end
+CP.context = "party"
 
 local R = "Interface\\RaidFrame\\"
 local ART = not IS_243 and { hpFill = R .. "Raid-Bar-Hp-Fill", resFill = R .. "Raid-Bar-Resource-Fill",
@@ -48,6 +51,7 @@ local function petHeight(s) return math.floor(s.frameHeight / 2) end -- the mini
 local function border(s) return s.displayBorder and not IS_243 end
 local function gap(s) return border(s) and CP.Gap() or 0 end -- the dark line between the plates
 local function margin(s) return border(s) and CP.Margin() or 0 end -- the frame's band round all of them
+CP.HasBorder = border
 
 -- Width and height of the whole group (the frame's outer rectangle: the Edit Mode box) for settings `s` with `members` plates and `pets` mini plates
 -- (the most there can be when left out): a column, or a row with the pets in a second row.
@@ -107,7 +111,7 @@ local function atlasTex(b, name, layer, u0, u1, v0, v1, flipU, flipV)
   local t = b:CreateTexture(nil, layer); t:SetTexture(e[1]); t:SetTexCoord(ua, ub, va, vb)
   return t
 end
-local function buildBorder(c)
+function CP.BuildBorder(c)
   local b = CreateFrame("Frame", nil, c)
   b:SetAllPoints(c)
   b:SetFrameLevel(c:GetFrameLevel() + 8) -- over the plates: the corner diamonds reach into them
@@ -132,21 +136,21 @@ local function physicalHeight()
   end
   return 768
 end
-function CP.PxPerUnit()
-  local c = CP.container
+function CP.PxPerUnit(c)
+  c = c or CP.container
   local es = c and c.GetEffectiveScale and c:GetEffectiveScale() or 1
   if not es or es <= 0 then es = 1 end
   return es * physicalHeight() / 768
 end
 -- The band in whole pixels: 2 (a fractional scale such as 1.245 gives 2.49, rounded to 2; 3 from 1.25 up), the dark line between plates 1 px.
-function CP.BandPx() return math.max(2, math.floor(CP.BAND * CP.PxPerUnit() + 0.5)) end
-function CP.Margin() return CP.BandPx() / CP.PxPerUnit() end -- in UI units
-function CP.Gap() return 1 / CP.PxPerUnit() end
+function CP.BandPx(c) return math.max(2, math.floor(CP.BAND * CP.PxPerUnit(c) + 0.5)) end
+function CP.Margin(c) return CP.BandPx(c) / CP.PxPerUnit(c) end -- in UI units
+function CP.Gap(c) return 1 / CP.PxPerUnit(c) end
 
-function CP.FitBorder()
-  local b = CP.border
+function CP.FitBorder(b, c)
+  b = b or CP.border
   if not b or not b.pieces[1] then return end
-  local ppu, tp = CP.PxPerUnit(), CP.BandPx()
+  local ppu, tp = CP.PxPerUnit(c), CP.BandPx(c)
   local T, C = tp / ppu, 2 * tp / ppu
   local P = b.pieces
   P[1]:ClearAllPoints(); P[1]:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0); P[1]:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0); P[1]:SetHeight(T)
@@ -188,17 +192,13 @@ function CP.SetFill(bar, frac, r, g, b)
 end
 
 
-local function build(i)
-  local unit = SLOTS[i]
-  local f = CreateFrame("Button", "AFUI_CompactParty" .. i, CP.container, "SecureUnitButtonTemplate")
-  f.slot, f.realUnit, f.unit, f.mini = i, unit, unit, isPet(i)
+-- One secure unit plate. The caller sets f.menu (right click). mini = the half high pet plate.
+function CP.BuildPlate(name, parent, cfg, unit, mini)
+  local f = CreateFrame("Button", name, parent, "SecureUnitButtonTemplate")
+  f.cfg, f.realUnit, f.unit, f.mini = cfg, unit, unit, mini
   f:SetAttribute("unit", unit); f:SetAttribute("type1", "target"); f:SetAttribute("type2", "menu")
   f:RegisterForClicks("AnyUp")
   f:SetFrameStrata("LOW")
-  f.menu = function()
-    local menu = MENUS[f.realUnit] and _G[MENUS[f.realUnit]]
-    if menu then ToggleDropDownMenu(1, nil, menu, f:GetName(), 47, 15) end
-  end
   -- the plate: the chat window's dark translucent background, over the whole frame
   f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(f)
   AFUI.SetColor(f.bg, PLATE[1], PLATE[2], PLATE[3], ART and PLATE[4] or 0.55)
@@ -245,16 +245,26 @@ local function build(i)
   if ART then
     for n = 1, CP.MAX_DISPEL do f.dispel[n] = icon(top, 12, 12, ART.debuff .. "Magic") end
   end
-  local BG = AFUI.BarGlow -- another module: a subtle glow when the unit loses or gains health / power
-  if BG then
-    BG.Attach(f.health, function() return f.unit end, "health")
-    BG.Attach(f.power, function() return f.unit end, "power")
-  end
   f:HookScript("OnEnter", function(self)
     GameTooltip_SetDefaultAnchor(GameTooltip, self); GameTooltip:SetUnit(self.unit)
   end)
   f:HookScript("OnLeave", function() GameTooltip:Hide() end)
   f:SetScript("OnShow", function(self) CP.Draw(self) end)
+  return f
+end
+
+local function build(i)
+  local f = CP.BuildPlate("AFUI_CompactParty" .. i, CP.container, CP, SLOTS[i], isPet(i))
+  f.slot = i
+  f.menu = function()
+    local menu = MENUS[f.realUnit] and _G[MENUS[f.realUnit]]
+    if menu then ToggleDropDownMenu(1, nil, menu, f:GetName(), 47, 15) end
+  end
+  local BG = AFUI.BarGlow -- another module: a subtle glow when the unit loses or gains health / power
+  if BG then
+    BG.Attach(f.health, function() return f.unit end, "health")
+    BG.Attach(f.power, function() return f.unit end, "power")
+  end
   CP.frames[i] = f
   return f
 end
@@ -276,7 +286,13 @@ function CP.Anchor(f)
 end
 
 -- The group's rectangle (the frame's outer edge) round the plates that are there, and the band's pixel snap.
+-- The black behind the whole group (and between its plates): Edit Mode > Background Opacity, see-through by default.
+function CP.Shade(back, s)
+  if back then AFUI.SetColor(back, 0, 0, 0, (s.backgroundOpacity or 0) / 100) end
+end
+
 function CP.Resize()
+  CP.Shade(CP.container.back, CP.settings)
   CP.FitBorder()
   local pw, ph = CP.Size(CP.settings, CP.shownMembers, CP.shownPets)
   CP.container:SetWidth(pw); CP.container:SetHeight(ph)
@@ -288,12 +304,12 @@ local GROW = { Left = { -1, 0 }, Right = { 1, 0 }, Up = { 0, 1 }, Down = { 0, -1
 function CP.LayoutAuras(f, scale)
   local AF = AFUI.AuraFilters
   if not (AF and not f.mini) then return end
-  local s = CP.settings
+  local s = f.cfg.settings
   scale = scale or math.min(s.frameHeight / 36, s.frameWidth / 72)
   local I = CP.INSET
   local lift = I + (s.displayPowerBar and CP.POWER_H + 1 or 0)
   for _, kind in ipairs(AF.KINDS) do
-    local d, buttons = AF.Display("party", kind), f[kind]
+    local d, buttons = AF.Display(f.cfg.context, kind), f[kind]
     local corner = AF.CORNER[d.anchor] or "BOTTOMRIGHT"
     local size, g = d.size * scale, GROW[d.growth] or GROW.Left
     local top = corner:find("TOP") ~= nil
@@ -305,6 +321,36 @@ function CP.LayoutAuras(f, scale)
   end
 end
 
+-- Size and insides of one plate (not its place): out of combat only. scale = the client's componentScale.
+function CP.LayoutPlate(f, w, fh, scale)
+  local s, mini = f.cfg.settings, f.mini
+  f:SetWidth(w); f:SetHeight(fh)
+  local power = s.displayPowerBar and not mini
+  f.health:ClearAllPoints()
+  local I = CP.INSET
+  f.health:SetPoint("TOPLEFT", f, "TOPLEFT", I, -I); f.health:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -I, I + (power and CP.POWER_H + 1 or 0))
+  f.health.fullWidth, f.power.fullWidth = w - 2 * I, w - 2 * I
+  f.power:ClearAllPoints()
+  f.power:SetPoint("TOPLEFT", f.health, "BOTTOMLEFT", 0, -1); f.power:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -I, I)
+  f.nameLeft = mini and 6 or I + 1
+  f.name:ClearAllPoints(); f.name:SetPoint("TOPLEFT", f, "TOPLEFT", f.nameLeft, mini and 0 or 1 - I)
+  f.name:SetPoint("TOPRIGHT", f, "TOPRIGHT", -I, mini and 0 or 1 - I)
+  f.name:SetHeight(12)
+  if mini then f.name:ClearAllPoints(); f.name:SetPoint("LEFT", f, "LEFT", 6, 1); f.name:SetPoint("RIGHT", f, "RIGHT", -I, 1) end
+  setSize(f.name, scale); setSize(f.status, scale)
+  f.status:ClearAllPoints()
+  f.status:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", I, fh / 3 - 2); f.status:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -I, fh / 3 - 2)
+  f.status:SetHeight(12 * scale)
+  f.leader:ClearAllPoints(); f.leader:SetPoint("TOPLEFT", f, "TOPLEFT", I, -I)
+  f.looter:ClearAllPoints(); f.looter:SetPoint("TOPLEFT", f, "TOPLEFT", I, -I)
+  f.raidTarget:ClearAllPoints(); f.raidTarget:SetPoint("RIGHT", f, "RIGHT", -I, 0)
+  CP.LayoutAuras(f, scale)
+  for n, t in ipairs(f.dispel) do -- top right, going left
+    t:SetWidth(12 * scale); t:SetHeight(12 * scale); t:ClearAllPoints()
+    t:SetPoint("TOPRIGHT", f, "TOPRIGHT", -I - (n - 1) * 12 * scale, -I)
+  end
+end
+
 -- Sizes and anchors: out of combat only.
 function CP.Layout()
   local s = CP.settings
@@ -312,40 +358,14 @@ function CP.Layout()
   CP.Resize()
   local scale = math.min(h / 36, w / 72) -- the client's componentScale
   for _, f in ipairs(CP.frames) do
-    local mini = f.mini
-    local fh = mini and petHeight(s) or h
-    f:SetWidth(w); f:SetHeight(fh)
+    CP.LayoutPlate(f, w, f.mini and petHeight(s) or h, scale)
     CP.Anchor(f)
-    local power = s.displayPowerBar and not mini
-    f.health:ClearAllPoints()
-    local I = CP.INSET
-    f.health:SetPoint("TOPLEFT", f, "TOPLEFT", I, -I); f.health:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -I, I + (power and CP.POWER_H + 1 or 0))
-    f.health.fullWidth, f.power.fullWidth = w - 2 * I, w - 2 * I
-    f.power:ClearAllPoints()
-    f.power:SetPoint("TOPLEFT", f.health, "BOTTOMLEFT", 0, -1); f.power:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -I, I)
-    f.nameLeft = mini and 6 or I + 1
-    f.name:ClearAllPoints(); f.name:SetPoint("TOPLEFT", f, "TOPLEFT", f.nameLeft, mini and 0 or 1 - I)
-    f.name:SetPoint("TOPRIGHT", f, "TOPRIGHT", -I, mini and 0 or 1 - I)
-    f.name:SetHeight(12)
-    if mini then f.name:ClearAllPoints(); f.name:SetPoint("LEFT", f, "LEFT", 6, 1); f.name:SetPoint("RIGHT", f, "RIGHT", -I, 1) end
-    setSize(f.name, scale); setSize(f.status, scale)
-    f.status:ClearAllPoints()
-    f.status:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", I, fh / 3 - 2); f.status:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -I, fh / 3 - 2)
-    f.status:SetHeight(12 * scale)
-    f.leader:ClearAllPoints(); f.leader:SetPoint("TOPLEFT", f, "TOPLEFT", I, -I)
-    f.looter:ClearAllPoints(); f.looter:SetPoint("TOPLEFT", f, "TOPLEFT", I, -I)
-    f.raidTarget:ClearAllPoints(); f.raidTarget:SetPoint("RIGHT", f, "RIGHT", -I, 0)
-    CP.LayoutAuras(f, scale)
-    for n, t in ipairs(f.dispel) do -- top right, going left
-      t:SetWidth(12 * scale); t:SetHeight(12 * scale); t:ClearAllPoints()
-      t:SetPoint("TOPRIGHT", f, "TOPRIGHT", -I - (n - 1) * 12 * scale, -I)
-    end
   end
 end
 
 ---------------------------------------------------------------- drawing
 local function healthColor(f, unit)
-  if CP.settings.useClassColors and UnitIsPlayer(unit) then
+  if f.cfg.settings.useClassColors and UnitIsPlayer(unit) then
     local _, token = UnitClass(unit)
     local c = token and RAID_CLASS_COLORS and RAID_CLASS_COLORS[token]
     if c then return c.r, c.g, c.b end
@@ -356,19 +376,22 @@ end
 -- A client without the call has no AFK flag / group leader: those show nothing.
 local function afk(unit) return UnitIsAFK and UnitIsAFK(unit) end
 local function leaderOf(unit)
+  local index = not UnitIsGroupLeader and tonumber(string.match(unit, "^raid(%d+)$")) -- 2.4.3: the raid leader is rank 2 in the roster
+  if index then local _, rank = GetRaidRosterInfo(index); return rank == 2 end
   local fn = UnitIsGroupLeader or UnitIsPartyLeader
   return fn and fn(unit)
 end
 local function looterOf(unit)
   if not GetLootMethod then return false end
-  local method, party = GetLootMethod()
-  if method ~= "master" or not party then return false end
+  local method, party, raid = GetLootMethod()
+  if method ~= "master" then return false end
+  if raid and string.find(unit, "^raid") then return UnitIsUnit(unit, "raid" .. raid) end
+  if not party then return false end
   if party == 0 then return UnitIsUnit(unit, "player") end
   return UnitIsUnit(unit, "party" .. party)
 end
 
-local function healthText(unit, cur, max)
-  local mode = CP.settings.healthText
+function CP.HealthText(mode, cur, max)
   if mode == "Health Remaining" then return tostring(cur)
   elseif mode == "Health Lost" then return max - cur > 0 and ("-" .. (max - cur)) or ""
   elseif mode == "Percentage" and max > 0 then return math.ceil(100 * cur / max) .. "%" end
@@ -396,10 +419,10 @@ function CP.DrawBars(f)
   elseif offline then text = PLAYER_OFFLINE or "Offline"
   elseif dead then text = UnitIsGhost(unit) and (GHOST or "Ghost") or DEAD or "Dead"
   elseif afk(unit) then text = "AFK"
-  else text = healthText(unit, cur, max) end
+  else text = CP.HealthText(f.cfg.settings.healthText, cur, max) end
   f.status:SetText(text)
   local pcur, pmax = AFUI.UnitPower(unit)
-  if CP.settings.displayPowerBar and not f.mini and pmax and pmax > 0 then
+  if f.cfg.settings.displayPowerBar and not f.mini and pmax and pmax > 0 then
     local c = PowerBarColor and PowerBarColor[UnitPowerType(unit)] or { r = 0, g = 0, b = 1 }
     f.power:SetMinMaxValues(0, pmax); f.power:SetValue(offline and 0 or pcur)
     f.power:SetStatusBarColor(c.r, c.g, c.b)
@@ -413,8 +436,9 @@ end
 -- Target outline and the aggro outline (UnitThreatSituation 1-3 in yellow / orange / red).
 function CP.DrawHighlights(f)
   local unit = f.unit
-  if CP.preview or not UnitExists(unit) or not UnitIsUnit(unit, "target") then f.selection:Hide() else f.selection:Show() end
-  local status = not CP.preview and UnitThreatSituation and UnitThreatSituation(unit)
+  local preview = f.cfg.preview
+  if preview or not UnitExists(unit) or not UnitIsUnit(unit, "target") then f.selection:Hide() else f.selection:Show() end
+  local status = not preview and UnitThreatSituation and UnitThreatSituation(unit)
   if status and status > 0 then
     local c = (GetThreatStatusColor and { GetThreatStatusColor(status) }) or THREAT[status] or THREAT[1]
     f.aggro:SetVertexColor(c[1], c[2], c[3]); f.aggro:Show()
@@ -486,9 +510,9 @@ local function setAura(b, r, d, debuff)
 end
 
 -- The time left on the icons that show it, once a second (a string is made only when the second changed).
-function CP.TickTimers()
+function CP.TickTimers(frames)
   local now = GetTime()
-  for _, f in ipairs(CP.frames) do
+  for _, f in ipairs(frames or CP.frames) do
     if f:IsShown() and not f.mini then
       for _, list in ipairs(f.auraLists) do
         for n = 1, #list do
@@ -510,10 +534,11 @@ function CP.DrawAuras(f)
   f.dispelGlow:Hide()
   local AF = AFUI.AuraFilters
   if f.mini or not AF or not UnitExists(unit) or not UnitBuff then return end
-  local D = AF.DisplayOf("party")
-  local n = AF.Collect(unit, false, AF.Resolve("party", "buffs"), RESULT.buffs)
+  local ctx = f.cfg.context
+  local D = AF.DisplayOf(ctx)
+  local n = AF.Collect(unit, false, AF.Resolve(ctx, "buffs"), RESULT.buffs)
   for i = 1, n do setAura(f.buffs[i], RESULT.buffs[i], D.buffs, false) end
-  n = AF.Collect(unit, true, AF.Resolve("party", "debuffs"), RESULT.debuffs, CP.settings.onlyDispellable and RAID_FILTER or nil)
+  n = AF.Collect(unit, true, AF.Resolve(ctx, "debuffs"), RESULT.debuffs, f.cfg.settings.onlyDispellable and RAID_FILTER or nil)
   for i = 1, n do setAura(f.debuffs[i], RESULT.debuffs[i], D.debuffs, true) end
   n = 0
   for i = 1, 40 do
@@ -550,16 +575,17 @@ end
 -- Everything of one frame. Drawing only: safe in combat.
 function CP.Draw(f)
   CP.DrawBars(f); CP.DrawHighlights(f); CP.DrawIcons(f); CP.DrawAuras(f)
+  if f.cfg.decorate then f.cfg.decorate(f) end
 end
 
 function CP.DrawAll() for _, f in ipairs(CP.frames) do CP.Draw(f) end end
 
 -- Out of range members fade (UnitInRange, alpha 0.55); not in Edit Mode, and a client without UnitInRange (2.4.3) never fades.
-function CP.UpdateRange()
-  for _, f in ipairs(CP.frames) do
+function CP.UpdateRange(frames)
+  for _, f in ipairs(frames or CP.frames) do
     if f:IsShown() then
       local out = false
-      if not CP.preview and UnitInRange and UnitExists(f.unit) and not UnitIsUnit(f.unit, "player") and not UnitIsUnit(f.unit, "pet") then
+      if not f.cfg.preview and UnitInRange and UnitExists(f.unit) and not UnitIsUnit(f.unit, "player") and not UnitIsUnit(f.unit, "pet") then
         local inRange, checked = UnitInRange(f.unit)
         out = checked and not inRange
       end
@@ -602,7 +628,7 @@ function CP.Refresh()
   for n = 1, CP.MEMBERS do
     if CP.preview or UnitExists(SLOTS[CP.MEMBERS + n]) then pets = n end
   end
-  CP.shownMembers, CP.shownPets = members > 0 and members or nil, pets > 0 and pets or nil
+  CP.shownMembers, CP.shownPets = members > 0 and members or nil, pets
   if CP.petRow ~= members then
     CP.petRow = members
     for i = CP.MEMBERS + 1, #SLOTS do CP.Anchor(CP.frames[i]) end
@@ -666,8 +692,7 @@ function CP.Setup()
   c:SetPoint("TOPLEFT", u1 and u1.frame or UIParent, "TOPLEFT", 0, 0)
   if ART then
     c.back = c:CreateTexture(nil, "BACKGROUND"); c.back:SetAllPoints(c) -- shows as the 1 px dark line between the plates
-    AFUI.SetColor(c.back, 0, 0, 0, 0.75)
-    CP.border = buildBorder(c)
+    CP.border = CP.BuildBorder(c)
   end
   for i = 1, #SLOTS do build(i) end
   CP.Layout()

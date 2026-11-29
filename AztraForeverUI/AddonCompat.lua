@@ -34,6 +34,8 @@ AC.GROUPS = {
     tip = "Player, target, target of target, pet and party member frames, and the cast bars." },
   { id = "party", key = "useParty", label = "Party frames", modules = { "CompactParty" },
     tip = "The raid-style party frames (Edit Mode > Party Frames > Use Raid-Style Party Frames)." },
+  { id = "raidframes", key = "useRaidFrames", label = "Raid frames", modules = { "RaidFrames" }, window = true,
+    tip = "Our raid frames (Edit Mode > Raid Frames, off until ticked there). This switch is under Settings > Windows." },
   { id = "chat", key = "useChat", label = "Chat", modules = { "Chat", "ChatEditBronze", "ChatQoL" },
     tip = "The chat window skin and the chat extras: timestamps, copy, link boxes, history." },
   { id = "nameplates", key = "useNameplates", label = "Nameplates", modules = { "Nameplates", "NameplateAuras" },
@@ -90,7 +92,7 @@ AC.WINDOW_SECTIONS = {
   { "Social", { "social", "guild", "lfg" } },
   { "Bags & vendors", { "bags", "merchant", "vendortools", "trainer", "mail", "auction", "loot", "lootroll" } },
   { "Dialogs & menus", { "dialogs", "gamemenu" } },
-  { "HUD", { "minimap", "buffs", "actionbars", "unitframes", "party", "nameplates", "chat", "tooltips" } },
+  { "HUD", { "minimap", "buffs", "actionbars", "unitframes", "party", "raidframes", "nameplates", "chat", "tooltips" } },
 }
 -- "Use all Blizzard / Forever windows" sets every switch of the sections but the HUD one: the HUD pieces are not windows and keep their own choice.
 function AC.BulkIds()
@@ -277,7 +279,15 @@ function AC.Notice(force)
     text = joined(names, "and") .. " are loaded; they draw some of the same things as Aztra's Forever UI."
   end
   if yields then text = text .. " Until you choose, ours stays off there." end
-  text = "Aztra's Forever UI: " .. text .. " Open /afui > Compatibility to choose."
+  local windows = {} -- clashed switches that are not on the Compatibility page
+  for _, a in ipairs(list) do
+    for _, gid in ipairs(a.groups) do
+      local grp = AC.groupById[gid]
+      if grp and grp.window and not windows[gid] then windows[gid] = true; windows[#windows + 1] = grp.label end
+    end
+  end
+  local also = #windows > 0 and (" (" .. table.concat(windows, ", ") .. ": /afui > Windows)") or ""
+  text = "Aztra's Forever UI: " .. text .. " Open /afui > Compatibility to choose" .. also .. "."
   AFUI.Print(text)
   db.compatNotice = seen
   for _, a in ipairs(list) do seen[a.name] = true end
@@ -304,10 +314,10 @@ clash("Baganator", { "Baganator" }, { "bags" }, "the bags")
 clash("Combuctor", { "Combuctor" }, { "bags" }, "the bags")
 clash("OneBag3", { "OneBag3" }, { "bags" }, "the bags")
 info("BagBrother", { "BagBrother" }, { note = "data only: it stores bag contents and draws nothing" })
-clash("Grid", { "Grid" }, { "party" }, "the party and raid frames")
-clash("Grid2", { "Grid2" }, { "party" }, "the party and raid frames")
-clash("VuhDo", { "VuhDo" }, { "party" }, "the party and raid frames")
-clash("HealBot", { "HealBot", "Healbot" }, { "party" }, "the party and raid frames")
+clash("Grid", { "Grid" }, { "party", "raidframes" }, "the party and raid frames")
+clash("Grid2", { "Grid2" }, { "party", "raidframes" }, "the party and raid frames")
+clash("VuhDo", { "VuhDo" }, { "party", "raidframes" }, "the party and raid frames")
+clash("HealBot", { "HealBot", "Healbot" }, { "party", "raidframes" }, "the party and raid frames")
 clash("ShadowedUnitFrames", { "ShadowedUnitFrames" }, { "unitframes", "party" }, "the unit frames")
 clash("PitBull4", { "PitBull4" }, { "unitframes", "party" }, "the unit frames")
 clash("ZPerl", { "ZPerl", "XPerl" }, { "unitframes", "party" }, "the unit frames")

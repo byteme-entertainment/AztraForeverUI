@@ -1,4 +1,4 @@
--- Aura filters for the raid-style party / raid frames (CompactParty.lua): which buffs and debuffs a frame shows, like ElvUI's filters but with a nicer way to build the lists.
+-- Aura filters for the raid-style party / raid frames (CompactParty.lua, RaidFrames.lua): which buffs and debuffs a frame shows, like ElvUI's filters but with a nicer way to build the lists.
 --   AztraForeverUIDB.auraFilters = { v = 1,
 --     lists = { [name] = { buffs = { entry, ... }, debuffs = { entry, ... } } },   -- the account wide library of the player's own lists
 --     assignments = { party = { buffs = { mode, list, dispellable, noPermanent, maxMinutes, max, sort, boss }, debuffs = {...} }, raid = {...} },
@@ -34,8 +34,8 @@ local DEFAULT_DISPLAY = {
   debuffs = { size = 11, anchor = "Bottom Left", growth = "Right", swipe = true, timer = false, stacks = true, typeBorder = true, highlight = true },
 }
 AF.DEFAULT_ASSIGN, AF.DEFAULT_DISPLAY = DEFAULT_ASSIGN, DEFAULT_DISPLAY
--- a raid layout is not part of this build (the raid frames are the client's own): its filters are stored and ready, the settings window offers them once a layout says it draws them
-AF.available = { party = true, raid = false }
+-- the contexts some frames draw: the settings window offers these
+AF.available = { party = true, raid = true }
 
 local function say(msg) if AFUI.Print then AFUI.Print("|cffffd100Aztra's Forever UI|r: " .. msg) end end
 local function copy(v)
@@ -879,4 +879,4 @@ AFUI.Slash.Register("filters", function(rest)
     return
   end
   if AF.UI and AF.UI.Open then AF.UI.Open() else say("the aura filter window is not part of this build.") end
-end, "which buffs and debuffs the raid-style party frames show (opens the filter window; 'list' prints the settings)", "/afui filters [list]")
+end, "which buffs and debuffs the raid-style party and raid frames show (opens the filter window; 'list' prints the settings)", "/afui filters [list]")

@@ -63,6 +63,7 @@ EM.GROUPS = {
   { id = "targetfocus", text = "Target and Focus", section = "Frames", basic = true },
   { id = "petframe", text = "Pet Frame", section = "Frames" },
   { id = "party", text = "Party Frames", section = "Frames", basic = true },
+  { id = "raid", text = "Raid Frames", section = "Frames", basic = true },
   { id = "buffs", text = "Buffs and Debuffs", section = "Combat" },
   { id = "castbar", text = "Cast Bar", section = "Combat", basic = true },
   { id = "stancebar", text = "Stance Bar", section = "Combat" },
@@ -410,6 +411,7 @@ local function party()
       { id = "sortBy", type = "dropdown", label = "Sort By", options = CP and CP.SORT or { "Group" }, show = raid },
       { id = "useHorizontal", type = "checkbox", label = "Use Horizontal Layout", show = raid },
       { id = "displayBorder", type = "checkbox", label = "Display Border", show = raid },
+      { id = "backgroundOpacity", type = "slider", label = "Background Opacity", min = 0, max = 100, step = 5, show = raid },
       -- the client's raid profile options (its "Raid Frame Settings" window), in its order
       { id = "displayPets", type = "checkbox", label = "Display Pets", show = raid },
       { id = "displayPowerBar", type = "checkbox", label = "Display Power Bar", show = raid },
@@ -441,6 +443,36 @@ local function party()
           u.frame:SetPoint("TOPLEFT", u1.frame, "TOPLEFT", 0, -(i - 1) * PARTY_STRIDE)
         end
       end
+    end })
+end
+
+-- Our raid frames (RaidFrames.lua): off until the player ticks them here; their own settings, apart from the party's.
+local function raid()
+  local RF = ours("raidframes") and AFUI.RaidFrames
+  if not (RF and RF.frame) then return end
+  local scale = copy(SCALE); scale.label = "Frame Size"
+  EM.Register("raid", { frame = RF.frame, label = "Raid Frames", group = "raid", defaults = copy(RF.DEFAULTS),
+    settingsSchema = {
+      { id = "enabled", type = "checkbox", label = "Enable Raid Frames" },
+      { id = "frameWidth", type = "slider", label = "Frame Width", min = 72, max = 144, step = 2 },
+      { id = "frameHeight", type = "slider", label = "Frame Height", min = 36, max = 72, step = 2 },
+      { id = "useHorizontal", type = "checkbox", label = "Use Horizontal Layout" },
+      { id = "displayBorder", type = "checkbox", label = "Display Border" },
+      { id = "backgroundOpacity", type = "slider", label = "Background Opacity", min = 0, max = 100, step = 5 },
+      { id = "displayPets", type = "checkbox", label = "Display Pets" },
+      { id = "displayPowerBar", type = "checkbox", label = "Display Power Bar" },
+      { id = "useClassColors", type = "checkbox", label = "Use Class Colors" },
+      { id = "onlyDispellable", type = "checkbox", label = "Display Only Dispellable Debuffs" },
+      { id = "healthText", type = "dropdown", label = "Health Text", options = AFUI.CompactParty.HEALTH_TEXT },
+      { id = "auraFilters", type = "button", label = "Aura Filters...", show = function() return AFUI.AuraFilters ~= nil and AFUI.AuraFilters.UI ~= nil end,
+        onClick = function() AFUI.AuraFilters.UI.Open("raid") end },
+      scale },
+    apply = function(entry)
+      local s = EM.current.systems.raid
+      for k, v in pairs(RF.DEFAULTS) do if s[k] == nil then s[k] = v end end -- a layout saved before the raid frames existed
+      RF.Apply(s)
+      EM.Place(entry)
+      EM.RefreshOverlay(entry.key)
     end })
 end
 
@@ -492,7 +524,7 @@ function EM.RegisterAll()
     local sbar = d[2]
     if sbar and ours("actionbars") then
       EM.Register(d[1], { frame = sbar.frame, label = d[3], noScale = true, defaults = { width = 1 }, group = d[4],
-        settingsSchema = { { id = "width", type = "slider", label = "Width", min = 0.5, max = 1, step = 0.05, percent = true } },
+        settingsSchema = { { id = "width", type = "slider", label = "Width", min = 0.2, max = 1, step = 0.05, percent = true } },
         apply = function(entry) EM.Place(entry); if sbar.Resize then sbar.Resize() end end })
     end
   end
@@ -575,6 +607,7 @@ function EM.RegisterAll()
   unit("player", "player", "Player Frame", BIG_UNIT); unit("target", "target", "Target Frame", BIG_UNIT, "targetfocus")
   unit("targettarget", "targettarget", "Target of Target", SMALL_UNIT, "targetfocus"); unit("pet_frame", "pet", "Pet Frame", SMALL_UNIT, "petframe")
   party()
+  raid()
   castbar()
   if ours("minimap") then plain("minimap", "Minimap", AFUI.MinimapFrame) end
   blizz("durability", "Equipment Durability", "DurabilityFrame", "durability")

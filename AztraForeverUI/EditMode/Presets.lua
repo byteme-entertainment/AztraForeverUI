@@ -212,6 +212,8 @@ local function shared()
     -- Blizzard's default is a 200 wide panel at TOPLEFT UIParent -182,-140 (from memory), so TOPRIGHT = (18, -140):
     -- party1 at (18, -147). party2-4 follow party1.
     party = unit(A("TOPLEFT", "TOPLEFT", 18, -147)),
+    -- our raid frames: the party's corner (the two never show together).
+    raid = plain(A("TOPLEFT", "TOPLEFT", 18, -147)),
   }
 end
 

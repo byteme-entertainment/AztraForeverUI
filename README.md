@@ -1,6 +1,6 @@
 # Aztra's Forever UI
 
-> **Version 0.99.1 Beta.** This addon was specifically designed for **Crusader-Storm**. It is a public beta: please report anything odd. [Download the latest version](https://github.com/byteme-entertainment/AztraForeverUI/releases/latest) · [Changelog](CHANGELOG.md)
+> **Version 0.99.2 Beta.** This addon was specifically designed for **Crusader-Storm**. It is a public beta: please report anything odd. [Download the latest version](https://github.com/byteme-entertainment/AztraForeverUI/releases/latest) · [Changelog](CHANGELOG.md)
 
 **Make World of Warcraft: The Burning Crusade Classic look and play like Blizzard's *WoW: Forever UI*.**
 
@@ -12,7 +12,7 @@ Aztra's Forever UI is an addon for the **2.5.3** client. It redraws the interfac
 
 | Area | What changes |
 | --- | --- |
-| **Unit frames** | Forever's player, target, focus, party and pet frames, cast bars, buffs and debuffs (28 px icons, time under each, dispel-coloured borders). |
+| **Unit frames** | Forever's player, target, focus, party and pet frames, raid frames (off by default), cast bars, buffs and debuffs (28 px icons, time under each, dispel-coloured borders). |
 | **Action bars** | Main bar, two bottom bars, two right bars, pet, stance and possess bars, XP and reputation bar, micro menu, bag bar (full row, single icon, or hidden). Key bindings, macro names, cooldown numbers, range tint, proc glow, action button effects. Quick Keybind Mode (`/afui keybind`). |
 | **Nameplates** | Forever's plates with your own debuffs on enemy plates and a slightly larger target plate. |
 | **Bags and bank** | Forever's bag windows, combined bags, new-item glow, item level on every slot, vendor price in tooltips, bank window. |

@@ -302,6 +302,8 @@ local function previews(on)
     end
     AFUI.Units.SetPreview(on, set)
   end
+  local RF = AFUI.RaidFrames
+  if RF and RF.frame then RF.SetPreview(on and EM.IsShown("raid")) end
   if AFUI.EndCaps and AFUI.EndCaps.Refresh then AFUI.EndCaps.Refresh() end
 end
 
@@ -395,7 +397,20 @@ local function addMenuButton()
     if HideUIPanel then HideUIPanel(GameMenuFrame) else GameMenuFrame:Hide() end
     EM.Open()
   end)
-  if AFUI.GameMenu then AFUI.GameMenu.Adopt(b); return end -- GameMenu.lua lays the whole menu out (Forever's order)
+  if AFUI.GameMenu then -- GameMenu.lua lays the whole menu out (Forever's order)
+    -- Keybind Mode under it: hover an action button and press a key (QuickKeybind.lua works on our bars only)
+    if AFUI.QuickKeybind and AFUI.ModuleEnabled("actionbars") then
+      local k = CreateFrame("Button", "AFUI_GameMenuButtonKeybind", GameMenuFrame, "GameMenuButtonTemplate")
+      EM.keybindButton = k
+      k:SetText("Keybind Mode")
+      k:SetScript("OnClick", function()
+        if HideUIPanel then HideUIPanel(GameMenuFrame) else GameMenuFrame:Hide() end
+        AFUI.QuickKeybind.Enter()
+      end)
+      AFUI.GameMenu.Adopt(k)
+    end
+    AFUI.GameMenu.Adopt(b); return
+  end
   local point, rel, relPoint, x, y = keys:GetPoint(1)
   b:SetPoint(point, rel, relPoint, x, y)
   keys:ClearAllPoints()

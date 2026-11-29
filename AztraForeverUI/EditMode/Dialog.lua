@@ -450,7 +450,7 @@ end
 -- system changes type, and can be dragged.
 local ANCHORS = {
   player = { "LEFT", "LEFT", 250, 0 }, target = { "RIGHT", "RIGHT", -250, 0 }, targettarget = { "RIGHT", "RIGHT", -250, 0 },
-  party = { "TOPLEFT", "TOPLEFT", 200, -200 }, castbar_player = { "LEFT", "CENTER", 100, 0 },
+  party = { "TOPLEFT", "TOPLEFT", 200, -200 }, raid = { "TOPRIGHT", "TOPRIGHT", -200, -200 }, castbar_player = { "LEFT", "CENTER", 100, 0 },
 }
 local DEFAULT_ANCHOR = { "BOTTOMRIGHT", "BOTTOMRIGHT", -250, 200 }
 

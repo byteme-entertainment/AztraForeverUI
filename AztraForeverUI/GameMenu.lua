@@ -17,7 +17,7 @@ G.FONT, G.FONT_SIZE = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 17
 AFUI.GameMenuOpen = false -- true while the menu is shown; AFUI.RegisterCallback("AFUI_GAMEMENU_STATE", function(event, open) ... end) hears every change
 G.GROUPS = {
   { "GameMenuButtonOptions", "GameMenuButtonSoundOptions", "GameMenuButtonUIOptions", "GameMenuButtonKeybindings", "GameMenuButtonStore" },
-  { "GameMenuButtonAddons", "AFUI_GameMenuButtonEditMode", "AFUI_GameMenuButtonSettings", "GameMenuButtonHelp", "GameMenuButtonMacros" },
+  { "GameMenuButtonAddons", "AFUI_GameMenuButtonEditMode", "AFUI_GameMenuButtonKeybind", "AFUI_GameMenuButtonSettings", "GameMenuButtonHelp", "GameMenuButtonMacros" },
   { "GameMenuButtonLogout", "GameMenuButtonQuit" },
   { "GameMenuButtonContinue" },
 }

@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.99.1 Beta (latest)
+## 0.99.2 Beta (latest)
+
+- **Raid frames (new, off by default).** Up to 40 players in the raid-style plate look, one column per group, with aura filters and optional pets. Turn them on in Edit Mode > Raid Frames > Enable Raid Frames. Players move to their new group after combat ends.
+- **Keybind Mode button** in the Esc menu: hover an action button and press a key to bind it; right-click to unbind.
+- **Party and raid background** is see-through by default; darken it with Background Opacity in Edit Mode.
+- **XP and reputation bars** can be as narrow as 20%, with 10, 20 or 40 segments depending on the width.
+- **Fixed:** the party frames no longer leave an empty dark area for pets that aren't there.
+
+## 0.99.1 Beta
 
 - **Spell damage per school.** The character window shows what every school gets, plus a row for each school with more (Fire, Shadow...). Hover "Spell Damage" to list all six.
 - **Leatrix Plus durability button** moved out of the stat list, next to the weapon slots.

@@ -1,4 +1,4 @@
--- The Aura Filters window: /afui filters, Settings > General > Aura filters, and the "Filters..." button of Edit Mode > Party Frames.
+-- The Aura Filters window: /afui filters, Settings > General > Aura filters, and the "Aura Filters..." button of Edit Mode > Party Frames / Raid Frames.
 -- Two pages. Filters: on the left WHERE (party buffs / party debuffs ...) with the mode, the list, this character's own list, the sort order and the extras; on the right the
 -- active list (icon, name, id, order, priority, "mine only", colour, remove) and the ways to ADD to it: type a name (suggestions from your spellbook and the recently seen auras),
 -- type an id, the auras of your target or of the unit under the mouse, the recently seen log, or drag a spell from the spellbook onto the list.
@@ -509,9 +509,6 @@ local function buildLeft()
     b:SetScript("OnClick", function(self) UI.Select(self.ctx, self.kind) end)
     left.ctxButtons[i] = b
   end
-  if not AF.available.raid then
-    text(left, "GameFontDisable", "Raid frames are the client's own: only the raid-style party frames use these filters.", 12, 86, 208, 44)
-  end
   local rule = left:CreateTexture(nil, "ARTWORK"); AFUI.SetColor(rule, 0.45, 0.37, 0.2, 0.9)
   rule:SetPoint("TOPLEFT", left, "TOPLEFT", 10, -138); rule:SetPoint("TOPRIGHT", left, "TOPRIGHT", -10, -138); rule:SetHeight(1)
   text(left, "GameFontNormal", "Rules", 12, 146, 200, 16)
@@ -663,7 +660,7 @@ local function buildDisplay()
   display.glow = checkRow(display, "AFUI_AuraDisplayGlow", "Highlight the frame when I can dispel a debuff on it", 392, function(on) AF.SetDisplay(UI.state.ctx, nil, "dispelHighlight", on) end, 14)
   tip(display.glow, "Dispel highlight", "Outlines the whole frame in the debuff's colour when a debuff you can dispel is on that member.")
   display.known = text(display, "GameFontDisable", "", 20, 430, 700, 16)
-  text(display, "GameFontDisable", "These options apply to the raid-style party frames (Edit Mode > Party Frames > Use Raid-Style Party Frames). Out of combat, they take effect at once.", 20, 454, 720, 30)
+  text(display, "GameFontDisable", "These options apply to the frames picked under Show on: the raid-style party frames or the raid frames (both in Edit Mode). Out of combat, they take effect at once.", 20, 454, 720, 30)
 end
 
 local function build()
@@ -718,7 +715,7 @@ AF.OnSeen = function() if win and win:IsShown() and UI.state.pick == "seen" and 
 
 ---------------------------------------------------------------- where else it opens from
 if AFUI.Settings and AFUI.Settings.Register then
-  AFUI.Settings.Register({ category = "general", type = "button", id = "auraFilters", label = "Aura filters for party frames",
-    tooltip = "Choose which buffs and debuffs the raid-style party frames show: only yours, only a list (your HoTs, a tank's cooldowns, a boss debuff), everything but a list. The same as /afui filters.",
+  AFUI.Settings.Register({ category = "general", type = "button", id = "auraFilters", label = "Aura filters for party and raid frames",
+    tooltip = "Choose which buffs and debuffs the raid-style party and raid frames show: only yours, only a list (your HoTs, a tank's cooldowns, a boss debuff), everything but a list. The same as /afui filters.",
     onClick = function() AFUI.Settings.Close(); UI.Open() end })
 end
