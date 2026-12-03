@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.99.2 Beta (latest)
+## 0.99.3 Beta (latest)
+
+- **Edit Mode: exact placement.** X and Y boxes in every frame's settings window, and arrow keys nudge the selected frame (Shift moves 10).
+- **Edit Mode: off-screen warning.** A frame sticking out of the screen turns red, with a **Fit to screen** button.
+- **Target Frame:** buffs and debuffs now sit under the frame by default. New options: Buffs On Top, Icon Size, Max Rows, Only My Debuffs, Hide Buffs, Hide Debuffs. Target of Target and Pet get Hide Debuffs; Player, Target, Target of Target and Pet get Hidden.
+- **Copy Settings From...** between similar frames (never position).
+- **Automatic Layouts...** next to the layout dropdown: choose a layout for Solo, Party and Raid; it switches when the group type changes, never in combat.
+- **More movable pieces:** Loot Roll frames, Error Messages, Raid Boss Emotes and Zone Text (tick them in the Misc list).
+
+## 0.99.2 Beta
 
 - **Raid frames (new, off by default).** Up to 40 players in the raid-style plate look, one column per group, with aura filters and optional pets. Turn them on in Edit Mode > Raid Frames > Enable Raid Frames. Players move to their new group after combat ends.
 - **Keybind Mode button** in the Esc menu: hover an action button and press a key to bind it; right-click to unbind.

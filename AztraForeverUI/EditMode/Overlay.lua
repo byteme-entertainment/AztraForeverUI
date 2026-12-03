@@ -10,7 +10,7 @@ local GROW = 8 -- the 16 px stroke is centred on the selection edge: the art rea
 local GRID_LINE, GRID_CENTER, GRID_THICKNESS = { 1, 1, 1, 0.3 }, { 0.62, 0.27, 0.72, 0.95 }, 1.2
 local SNAP_LINE, SNAP_THICKNESS = { 1, 0, 0, 1 }, 1.5 -- MagnetismPreviewLineTemplate
 
-local grid, gridLines, snapHolder, drag
+local grid, gridLines, snapHolder, drag, keys
 local overlays, lines, snapLines, savedAlpha = {}, {}, {}, {}
 local open = false
 
@@ -45,6 +45,8 @@ local function paintNineSlice(box, state)
       if d[3] < 0 then t, b = b, t end
       box[i]:SetTexCoord(l, r, t, b)
     end
+    -- a box that leaves the screen is drawn red
+    box[i]:SetVertexColor(1, box.off and 0.25 or 1, box.off and 0.25 or 1)
   end
 end
 
@@ -99,7 +101,20 @@ local function selectEntry(entry)
     o:SetFrameLevel(entry and key == entry.key and 1001 or 1000)
     updateLabel(EM.systems[key])
   end
+  -- the arrow keys nudge the selected system; nothing listens while none is selected, and not at all where keys cannot be passed on (2.4.3)
+  if keys and keys.SetPropagateKeyboardInput then keys:EnableKeyboard(entry ~= nil) end
   if EM.OnSelect then EM.OnSelect(entry) end
+end
+
+-- Arrow keys: 1 UI unit, Shift 10, for the selected system. Never while a box has the keyboard (typing in the X / Y boxes or the chat),
+-- Edit Mode is closed, nothing is selected or the player is in combat. Returns true when the key moved something.
+local ARROWS = { UP = { 0, 1 }, DOWN = { 0, -1 }, LEFT = { -1, 0 }, RIGHT = { 1, 0 } }
+function EM.HandleKey(key)
+  local a = ARROWS[key]
+  if not (a and open and EM.selected) or InCombatLockdown() then return false end
+  if GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() then return false end
+  local n = (IsShiftKeyDown and IsShiftKeyDown()) and 10 or 1
+  return EM.Nudge(EM.selected, a[1] * n, a[2] * n)
 end
 
 local function screenSize()
@@ -112,6 +127,17 @@ local function visible(entry)
   local w, h = EM.Size(entry.frame)
   if entry.frame:IsShown() and w > 1 and h > 1 then entry.lastW, entry.lastH = w, h; return true end
   return false
+end
+
+-- Red tint on the box of a system that sticks out of the screen. Runs after every placement (move, size, scale, layout load).
+local function markOffScreen(entry)
+  local o = overlays[entry.key]
+  local _, off = EM.OffScreenOf(entry)
+  off = off and true or false
+  if (o.box.off or false) == off then return end
+  o.box.off, o.over.off = off, off
+  local state = EM.selected == entry and "selected" or "highlight"
+  paintNineSlice(o.box, state); paintNineSlice(o.over, state)
 end
 
 local function placeOverlay(entry)
@@ -127,6 +153,7 @@ local function placeOverlay(entry)
     o:SetWidth(w); o:SetHeight(h)
     o:SetPoint("CENTER", UIParent, "CENTER", (cur.x or 0) + dx, (cur.y or 0) + dy)
   end
+  markOffScreen(entry)
   updateLabel(entry)
 end
 
@@ -286,6 +313,12 @@ local function buildGrid()
     end
   end)
   if UISpecialFrames then table.insert(UISpecialFrames, "AFUI_EditModeGrid") end
+  keys = CreateFrame("Frame", "AFUI_EditModeKeys", UIParent)
+  keys:SetScript("OnKeyDown", function(self, key)
+    local handled = EM.HandleKey(key)
+    self:SetPropagateKeyboardInput(not handled) -- every other key goes on to the game
+  end)
+  keys:SetScript("OnKeyUp", function(self) self:SetPropagateKeyboardInput(true) end) -- a handled arrow's release must reach the game too
 end
 
 ---------------------------------------------------------------- open / close
@@ -369,10 +402,13 @@ function EM.Close(keepChanges)
   for key, a in pairs(savedAlpha) do EM.systems[key].frame:SetAlpha(a); savedAlpha[key] = nil end
   grid:Hide()
   EM.selected = nil
+  keys:EnableKeyboard(false)
   previews(false)
+  if AFUI.Units and AFUI.Units.RefreshHidden then AFUI.Units.RefreshHidden() end -- a frame ticked Hidden while editing goes away again
   -- Forever's ExitEditMode reverts whatever was not saved (editmodemanager.lua:116-119); Dialog supplies the revert.
   if EM.dirty and EM.RevertChanges and not keepChanges then EM.RevertChanges() end
   if EM.OnClose then EM.OnClose() end
+  if AFUI.Layouts and AFUI.Layouts.AutoCheck then AFUI.Layouts.AutoCheck() end -- a group change during editing switches the layout now
 end
 
 function EM.Toggle() if open then EM.Close() else EM.Open() end end

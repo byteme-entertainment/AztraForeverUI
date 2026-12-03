@@ -74,6 +74,10 @@ EM.GROUPS = {
   { id = "durability", text = "Equipment Durability", section = "Misc" },
   { id = "durationbars", text = "Duration Bars", section = "Misc" },
   { id = "raidwarnings", text = "Raid Warnings", section = "Misc" },
+  { id = "lootroll", text = "Loot Roll Frames", section = "Misc" },
+  { id = "errors", text = "Error Messages", section = "Misc" },
+  { id = "bossemote", text = "Raid Boss Emotes", section = "Misc" },
+  { id = "zonetext", text = "Zone Text", section = "Misc" },
 }
 local SECTIONS = { "Frames", "Combat", "Misc" }
 
@@ -237,6 +241,7 @@ function EM.Place(entry, x, y)
     x, y = cur.x, cur.y
   end
   if not x then return end
+  if entry.takeover then local t = entry.takeover; entry.takeover = nil; t() end -- the first real placement takes the frame from the client
   local scale = cur.autoScale or cur.scale or 1
   entry.frame:SetScale(scale)
   entry.frame:ClearAllPoints()
@@ -247,7 +252,7 @@ end
 -- Every system gets a scale slider unless noScale.
 function EM.Register(key, def)
   local entry = { key = key, frame = def.frame, label = def.label or key, defaults = def.defaults, selection = def.selection,
-    enabled = def.enabled, group = def.group, keybind = def.keybind }
+    enabled = def.enabled, group = def.group, keybind = def.keybind, kind = def.kind } -- kind: the systems that can copy settings from each other
   -- the schema decides the order of the rows; a scale slider of its own (Icon Size, Frame Size) replaces the default one, put first
   local schema, hasScale = {}, false
   for _, s in ipairs(def.settingsSchema or {}) do
@@ -265,11 +270,112 @@ function EM.Register(key, def)
   end
   if not EM.systems[key] then EM.order[#EM.order + 1] = key end
   EM.systems[key] = entry
+  -- a client frame has no preset: Reset To Default Position puts it back where the client had it when we registered it
+  if def.blizz and def.frame.GetPoint then
+    local point, rel, relPoint, x, y = def.frame:GetPoint(1)
+    if point then entry.home = { point = point, rel = rel, relPoint = relPoint, x = x, y = y, scale = def.frame:GetScale() or 1 } end
+  end
   EM.Capture(entry)
   return entry
 end
 
 function EM.ClearDirty() EM.dirty = false; EM.dirtyKeys = {} end
+
+---------------------------------------------------------------- exact placement, off-screen check, copy settings
+local function uiSize() return UIParent:GetWidth() or 1024, UIParent:GetHeight() or 768 end
+local function finite(v) return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge end
+
+-- How far a box (left / top from the screen's top left, y down, in UI units) reaches past each screen edge; 0 on a side that is inside.
+function EM.OffScreen(left, top, width, height, uiW, uiH)
+  local function over(v) return v > 0.01 and v or 0 end
+  return { left = over(-left), right = over(left + width - uiW), top = over(-top), bottom = over(top + height - uiH) }
+end
+
+-- The same box moved the shortest way inside the screen; a box bigger than the screen lines up with the top left.
+function EM.FitInside(left, top, width, height, uiW, uiH)
+  return math.max(0, math.min(left, uiW - width)), math.max(0, math.min(top, uiH - height))
+end
+
+-- The selection box of a system as left, top, width, height from the screen's top left, y down, in UI units (frame scale included).
+function EM.BoxRect(entry)
+  local cur = EM.Capture(entry)
+  local w, h, dx, dy = EM.SelectionBox(entry)
+  local uw, uh = uiSize()
+  return uw / 2 + (cur.x or 0) + dx - w / 2, uh / 2 - ((cur.y or 0) + dy) - h / 2, w, h
+end
+
+-- The overhang table of a system's box (all sides 0 when it is on screen), and whether anything sticks out.
+function EM.OffScreenOf(entry)
+  local cur = EM.Capture(entry)
+  if cur.x == nil or cur.y == nil then return { left = 0, right = 0, top = 0, bottom = 0 }, false end -- the client has not laid the frame out yet
+  local l, t, w, h = EM.BoxRect(entry)
+  local uw, uh = uiSize()
+  local o = EM.OffScreen(l, t, w, h, uw, uh)
+  return o, o.left + o.right + o.top + o.bottom > 0
+end
+
+-- The box's top left corner goes to (left, top) (the X / Y boxes). Like every move it is kept on screen by EM.Resolve.
+function EM.SetBoxPosition(key, left, top)
+  local entry = EM.systems[key]
+  if not (entry and finite(left) and finite(top)) or InCombatLockdown() then return false end
+  local w, h, dx, dy = EM.SelectionBox(entry)
+  local uw, uh = uiSize()
+  EM.SetPosition(key, left - uw / 2 + w / 2 - dx, uh / 2 - top - h / 2 - dy)
+  return true
+end
+
+function EM.FitToScreen(key)
+  local entry = EM.systems[key]
+  if not entry then return false end
+  local l, t, w, h = EM.BoxRect(entry)
+  local uw, uh = uiSize()
+  local nl, nt = EM.FitInside(l, t, w, h, uw, uh)
+  return EM.SetBoxPosition(key, nl, nt)
+end
+
+-- dx right, dy up, in UI units. Nothing in combat or for a system that is not there.
+function EM.Nudge(entry, dx, dy)
+  if not entry or not EM.systems[entry.key] or InCombatLockdown() then return false end
+  local cur = EM.Capture(entry)
+  EM.SetPosition(entry.key, (cur.x or 0) + dx, (cur.y or 0) + dy)
+  return true
+end
+
+-- Copies the settings both systems have (same id, same kind of system; never the position) from one system to the other.
+-- Returns how many were copied.
+function EM.CopySettings(fromKey, toKey)
+  local from, to = EM.systems[fromKey], EM.systems[toKey]
+  if not (from and to) or from == to or not from.kind or from.kind ~= to.kind then return 0 end
+  local src = EM.current.systems[fromKey]
+  local ids = {}
+  for _, d in ipairs(to.settingsSchema) do ids[d.id] = d end
+  local n = 0
+  for _, d in ipairs(from.settingsSchema) do
+    local t, v = ids[d.id], src and src[d.id]
+    if t and t.type == d.type and t.type ~= "button" and d.id ~= "hidden" and v ~= nil then
+      if t.type == "slider" then
+        if type(v) == "number" then v = math.min(math.max(v, t.min), t.max) else v = nil end
+      elseif t.type == "dropdown" then
+        local found
+        for _, o in ipairs(t.options or {}) do if o == v then found = true end end
+        if not found then v = nil end
+      end
+      if v ~= nil then EM.SetSetting(toKey, d.id, v); n = n + 1 end
+    end
+  end
+  return n
+end
+
+-- The systems `entry` can copy settings from: same kind, switched on, not itself.
+function EM.CopySources(entry)
+  local list = {}
+  if not entry.kind then return list end
+  for _, key in ipairs(EM.order) do
+    local o = EM.systems[key]
+    if o ~= entry and o.kind == entry.kind and EM.IsEnabled(o) then list[#list + 1] = o end
+  end
+  return list
+end
 
 -- A system can be switched off outside Edit Mode (the action bars the player turned off in Interface > Action Bars): it has no
 -- selection box, does not snap others and does not count in the bottom stack while it is.
@@ -307,6 +413,17 @@ end
 -- Back to the Modern preset's anchor (Forever's default position), placed again at once or after combat.
 function EM.ResetPosition(key)
   local cur, base = EM.current.systems[key], AFUI.PRESETS and AFUI.PRESETS.Modern.systems[key]
+  local entry = EM.systems[key]
+  if cur and entry and entry.home and not (base and base.anchor) then -- a client frame: back to where the client had it
+    local h, f = entry.home, entry.frame
+    f:SetScale(h.scale)
+    f:ClearAllPoints(); f:SetPoint(h.point, h.rel, h.relPoint, h.x, h.y)
+    cur.anchor, cur.auto, cur.autoScale = nil, nil, nil
+    cur.scale = h.scale
+    cur.x, cur.y = EM.CentreOffset(f) -- nil until the client has laid it out; the frame already sits at its home anchor
+    change(key)
+    return true
+  end
   if not (cur and base and base.anchor) then return false end
   cur.anchor = {}
   for k, v in pairs(base.anchor) do cur.anchor[k] = v end
@@ -338,7 +455,7 @@ local function bar(key, label, full, group)
       schema[#schema + 1] = { id = "hideBarScrolling", type = "checkbox", label = "Hide Bar Scrolling" }
     end
   end
-  EM.Register(key, { frame = b.frame, label = label, settingsSchema = schema, defaults = copy(b.settings), group = group, keybind = full,
+  EM.Register(key, { frame = b.frame, label = label, settingsSchema = schema, defaults = copy(b.settings), group = group, keybind = full, kind = "bar",
     enabled = AFUI.BarEnabled and function() return AFUI.BarEnabled(key) end,
     apply = function(entry)
       local s = EM.current.systems[key]
@@ -375,14 +492,37 @@ function EM.FitUnitSelection(entry, geoKey, base, showPortrait)
   EM.RefreshOverlay(entry.key)
 end
 
+-- Rows of the unit frames. Player: portrait, Hidden. Target (the only frame with a buff block of its own): + Buffs On Top and the aura rows.
+-- Target of Target and Pet: + Hide Debuffs. Defaults match what the frames did before these rows existed.
+local UNIT_DEFAULTS = { buffsOnTop = false, iconScale = 1, maxRows = 6, onlyMyDebuffs = false, hideBuffs = false, hideDebuffs = false, hidden = false }
+local function unitSchema(unitKey)
+  local s = { PORTRAIT[1] }
+  if unitKey == "target" then
+    s[#s + 1] = { id = "buffsOnTop", type = "checkbox", label = "Buffs On Top" }
+    s[#s + 1] = { id = "iconScale", type = "slider", label = "Icon Size", min = 0.5, max = 1.5, step = 0.05, percent = true }
+    s[#s + 1] = { id = "maxRows", type = "slider", label = "Max Rows", min = 1, max = 6, step = 1 }
+    s[#s + 1] = { id = "onlyMyDebuffs", type = "checkbox", label = "Only My Debuffs" }
+    s[#s + 1] = { id = "hideBuffs", type = "checkbox", label = "Hide Buffs" }
+  end
+  if unitKey == "target" or unitKey == "targettarget" or unitKey == "pet" then s[#s + 1] = { id = "hideDebuffs", type = "checkbox", label = "Hide Debuffs" } end
+  s[#s + 1] = { id = "hidden", type = "checkbox", label = "Hidden" }
+  return s
+end
+
 local function unit(key, unitKey, label, selection, group)
   local u = ours("unitframes") and AFUI.Units and AFUI.Units[unitKey]
   if not u then return end
-  EM.Register(key, { frame = u.frame, label = label, selection = selection, settingsSchema = PORTRAIT, scaleLabel = "Frame Size", group = group,
-    defaults = { showPortrait = u.settings.showPortrait },
+  local schema = unitSchema(unitKey)
+  local defaults = { showPortrait = u.settings.showPortrait }
+  for _, d in ipairs(schema) do if UNIT_DEFAULTS[d.id] ~= nil then defaults[d.id] = UNIT_DEFAULTS[d.id] end end
+  EM.Register(key, { frame = u.frame, label = label, selection = selection, settingsSchema = schema, scaleLabel = "Frame Size", group = group, kind = "unit",
+    defaults = defaults,
     apply = function(entry)
       local s = EM.current.systems[key]
-      u.ApplySettings({ showPortrait = s.showPortrait, scale = s.scale })
+      for k, v in pairs(defaults) do if s[k] == nil then s[k] = v end end -- a layout saved before these rows existed
+      local t = { scale = s.scale }
+      for _, d in ipairs(schema) do t[d.id] = s[d.id] end
+      u.ApplySettings(t)
       EM.FitUnitSelection(entry, unitKey, selection, s.showPortrait)
       EM.Place(entry)
     end })
@@ -402,7 +542,7 @@ local function party()
   local defaults = { showPortrait = u1.settings.showPortrait }
   for k, v in pairs(CP and CP.DEFAULTS or {}) do defaults[k] = v end
   local scale = copy(SCALE); scale.label = "Frame Size"
-  EM.Register("party", { frame = u1.frame, label = "Party Frames", selection = { 0, 0, 0, -3 * PARTY_STRIDE }, group = "party",
+  EM.Register("party", { frame = u1.frame, label = "Party Frames", kind = "group", selection = { 0, 0, 0, -3 * PARTY_STRIDE }, group = "party",
     settingsSchema = {
       { id = "useRaidStyle", type = "checkbox", label = "Use Raid-Style Party Frames", reshape = true, show = function() return CP ~= nil end },
       { id = "showPortrait", type = "checkbox", label = "Show Portrait", show = old },
@@ -451,7 +591,7 @@ local function raid()
   local RF = ours("raidframes") and AFUI.RaidFrames
   if not (RF and RF.frame) then return end
   local scale = copy(SCALE); scale.label = "Frame Size"
-  EM.Register("raid", { frame = RF.frame, label = "Raid Frames", group = "raid", defaults = copy(RF.DEFAULTS),
+  EM.Register("raid", { frame = RF.frame, label = "Raid Frames", group = "raid", kind = "group", defaults = copy(RF.DEFAULTS),
     settingsSchema = {
       { id = "enabled", type = "checkbox", label = "Enable Raid Frames" },
       { id = "frameWidth", type = "slider", label = "Frame Width", min = 72, max = 144, step = 2 },
@@ -506,12 +646,39 @@ end
 
 -- A client frame the Edit Mode list of the recording names (Equipment Durability, Duration Bars, Raid Warnings): movable, no settings.
 -- The client's own placement code (UIParent_ManageFramePositions) must leave it where the player put it.
-local function blizz(key, label, name, group)
+-- extra.defer: the client keeps placing the frame until the player first moves it (or loads a layout that has it), so nobody who never
+-- opens Edit Mode sees a change. extra.after(entry) runs after every placement (a frame that follows this one).
+local function blizz(key, label, name, group, selection, extra)
   local f = _G[name]
-  if not f then return end
-  f.ignoreFramePositionManager = true
-  if _G.UIPARENT_MANAGED_FRAME_POSITIONS then _G.UIPARENT_MANAGED_FRAME_POSITIONS[name] = nil end
-  EM.Register(key, { frame = f, label = label, noScale = true, group = group })
+  if not (f and f.GetScale) then return end -- a frame this client does not have (or something that is not a frame)
+  extra = extra or {}
+  local function takeover()
+    f.ignoreFramePositionManager = true
+    if _G.UIPARENT_MANAGED_FRAME_POSITIONS then _G.UIPARENT_MANAGED_FRAME_POSITIONS[name] = nil end
+    if extra.before then extra.before() end
+  end
+  if not extra.defer then takeover() end
+  local e = EM.Register(key, { frame = f, label = label, noScale = true, group = group, selection = selection, blizz = true,
+    apply = extra.after and function(entry) EM.Place(entry); extra.after(entry) end or nil })
+  if extra.defer then e.takeover = takeover end
+end
+
+-- The sub zone text hangs under the zone name: it keeps its distance from ZoneTextFrame (worked out from the client's own places
+-- before the first move; the client's default when they are not laid out yet: sub zone 768 - screen height above the zone name).
+local subOff
+local function subZoneBefore()
+  local sub, zone = _G.SubZoneTextFrame, _G.ZoneTextFrame
+  if not (sub and sub.GetScale) then return end
+  local sx, sy = EM.CentreOffset(sub)
+  local zx, zy = EM.CentreOffset(zone)
+  if sx and zx then subOff = { sx - zx, sy - zy } else subOff = { 0, 768 - (UIParent:GetHeight() or 768) } end
+  sub.ignoreFramePositionManager = true
+end
+local function subZoneAfter(entry)
+  local sub, cur = _G.SubZoneTextFrame, EM.current.systems[entry.key]
+  if not (sub and sub.GetScale and subOff and cur and cur.x) then return end
+  sub:ClearAllPoints()
+  sub:SetPoint("CENTER", UIParent, "CENTER", cur.x + subOff[1], cur.y + subOff[2])
 end
 
 function EM.RegisterAll()
@@ -613,6 +780,12 @@ function EM.RegisterAll()
   blizz("durability", "Equipment Durability", "DurabilityFrame", "durability")
   blizz("durationbars", "Duration Bars", "MirrorTimer1", "durationbars") -- breath / fatigue bars; the others hang under the first
   blizz("raidwarnings", "Raid Warnings", "RaidWarningFrame", "raidwarnings")
+  -- The roll frames stack upwards from the bottom of their container (100 high each; the container is 1 high while empty): the box reaches
+  -- one frame up. The zone name is a 512 wide text on a 128 wide frame.
+  blizz("lootroll", "Loot Roll Frames", "GroupLootContainer", "lootroll", { 0, 100, 0, 0 }, { defer = true })
+  blizz("errors", "Error Messages", "UIErrorsFrame", "errors", nil, { defer = true })
+  blizz("bossemote", "Raid Boss Emotes", "RaidBossEmoteFrame", "bossemote", nil, { defer = true })
+  blizz("zonetext", "Zone Text", "ZoneTextFrame", "zonetext", { -192, 0, 192, 0 }, { defer = true, before = subZoneBefore, after = subZoneAfter })
 end
 
 AFUI.RegisterModule("EditModeRegistry", { OnLogin = EM.RegisterAll })

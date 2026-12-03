@@ -91,6 +91,7 @@ function L.Rename(scope, old, new)
   if new == old then return true end
   if nameTaken(new) then return false, "exists" end
   layouts[new], layouts[old] = layouts[old], nil
+  L.AutoRenamed(old, new)
   local a = L.Pointer()
   if a and a.scope == scope and a.name == old then a.name = new end
   return true
@@ -101,6 +102,7 @@ function L.Delete(scope, name)
   local layouts = store(scope)
   if layouts[name] == nil then return false, "missing" end
   layouts[name] = nil
+  L.AutoRenamed(name, nil) -- a deleted layout clears its automatic slots
   local a = L.Pointer()
   if a and a.scope == scope and a.name == name then setPointer("preset", MODERN) end
   return true
@@ -372,6 +374,89 @@ function L.MigrateBars()
 end
 
 function L.ApplyActive() L.Apply((L.GetActive())) end
+
+---------------------------------------------------------------- automatic layouts
+-- Per character: AztraForeverUICharDB.auto = { solo = name, party = name, raid = name } (a missing key = none: nothing changes). The
+-- layout switches when the group type changes, out of combat only. Names are unique across presets, account and character layouts.
+L.AUTO_KINDS = { "solo", "party", "raid" }
+
+-- "raid", "party" or "solo", from the roster.
+function L.GroupType()
+  if AFUI.RaidSize() > 0 then return "raid" end
+  if IsInGroup and IsInGroup() then return "party" end
+  if GetNumPartyMembers and GetNumPartyMembers() > 0 then return "party" end
+  return "solo"
+end
+
+-- Where a layout of that name lives: "preset", "char" or "account", or nil.
+function L.Find(name)
+  for _, scope in ipairs({ "preset", "char", "account" }) do
+    if L.Get(scope, name) then return scope end
+  end
+end
+
+local function autoTable()
+  if type(AztraForeverUICharDB) ~= "table" then AztraForeverUICharDB = {} end
+  if type(AztraForeverUICharDB.auto) ~= "table" then AztraForeverUICharDB.auto = {} end
+  return AztraForeverUICharDB.auto
+end
+
+-- The layout chosen for `kind`, or nil. A layout that no longer exists clears its slot.
+function L.AutoGet(kind)
+  local t = autoTable()
+  local name = t[kind]
+  if name == nil then return nil end
+  if type(name) ~= "string" or not L.Find(name) then t[kind] = nil; return nil end
+  return name
+end
+
+-- name nil = None. Only the choice is stored: the switch happens when the group type changes.
+function L.AutoSet(kind, name)
+  local ok = false
+  for _, k in ipairs(L.AUTO_KINDS) do if k == kind then ok = true end end
+  if not ok then return false end
+  if name ~= nil and not L.Find(name) then return false end
+  autoTable()[kind] = name
+  if kind == L.GroupType() then L.SetAutoKind(nil); L.AutoCheck() end -- the choice for the group you are in applies now (or when Edit Mode closes)
+  return true
+end
+
+function L.AutoRenamed(name, newName) -- a layout deleted (newName nil) or renamed: the slots follow
+  local t = type(AztraForeverUICharDB) == "table" and AztraForeverUICharDB.auto
+  if type(t) ~= "table" then return end
+  for _, k in ipairs(L.AUTO_KINDS) do
+    if t[k] == name then t[k] = newName end
+  end
+end
+
+-- The group type the last switch (or check) was made for, kept per character so a /reload does not undo a layout picked by hand.
+function L.GetAutoKind() return type(AztraForeverUICharDB) == "table" and AztraForeverUICharDB.autoKind or nil end
+function L.SetAutoKind(k)
+  if type(AztraForeverUICharDB) ~= "table" then AztraForeverUICharDB = {} end
+  AztraForeverUICharDB.autoKind = k
+end
+
+-- Group events and entering the world. Switches to the layout chosen for the new group type, if there is one. Waits (is asked
+-- again) while Edit Mode is open or has unsaved edits, so no edit is thrown away; callers run it through RunOutOfCombat.
+function L.AutoSwitch()
+  local kind = L.GroupType()
+  if kind == L.GetAutoKind() then return false end
+  if EM.IsOpen and EM.IsOpen() then return false end
+  L.SetAutoKind(kind)
+  local name = L.AutoGet(kind)
+  if not name then return false end
+  local scope = L.Find(name)
+  local active, activeName = L.GetPointer()
+  if scope == active and name == activeName then return false end
+  L.SetActive(scope, name)
+  L.Apply((L.GetActive()))
+  return true
+end
+
+local function autoCheck() AFUI.RunOutOfCombat(L.AutoSwitch) end
+for _, e in ipairs(AFUI.GROUP_EVENTS or {}) do AFUI.On(e, autoCheck) end
+AFUI.On("PLAYER_ENTERING_WORLD", autoCheck)
+L.AutoCheck = autoCheck -- Edit Mode calls it when it closes
 
 -- The screen changed size (resolution, UI scale): nothing may stay off it. A saved layout is re-applied, so preset
 -- anchors re-resolve against the new size; unsaved edits are kept and every system is re-placed (EM.Place resolves a

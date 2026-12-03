@@ -72,6 +72,7 @@ function D.Save()
   Layouts.Save(scope, name, { systems = EM.current.systems })
   EM.ClearDirty()
   D.Refresh()
+  Layouts.AutoCheck()
   return true
 end
 
@@ -83,6 +84,7 @@ end
 function D.Revert()
   Layouts.Apply((Layouts.GetActive()))
   D.Reload()
+  Layouts.AutoCheck()
 end
 EM.RevertChanges = function() Layouts.Apply((Layouts.GetActive())) end -- Overlay.Close; the dialog is closing
 
@@ -376,6 +378,52 @@ function D.MenuItems()
   return items
 end
 
+---------------------------------------------------------------- automatic layouts (Solo / Party / Raid)
+local autoPanel
+local autoDD = {}
+local AUTO_LABELS = { solo = "Solo", party = "Party", raid = "Raid" }
+
+local function layoutText(name)
+  for _, e in ipairs(D.Entries()) do if e.name == name then return e.text end end
+  return "None"
+end
+
+function D.AutoItems(kind)
+  local chosen = Layouts.AutoGet(kind)
+  local items = { { text = "None", checked = chosen == nil, func = function() Layouts.AutoSet(kind, nil); D.RefreshAuto() end } }
+  for _, e in ipairs(D.Entries()) do
+    items[#items + 1] = { text = e.text, checked = chosen == e.name, func = function() Layouts.AutoSet(kind, e.name); D.RefreshAuto() end }
+  end
+  return items
+end
+
+function D.RefreshAuto()
+  for kind, dd in pairs(autoDD) do dd:SetText(layoutText(Layouts.AutoGet(kind))) end
+end
+
+local function buildAuto()
+  if autoPanel then return end
+  autoPanel = W.Panel("AFUI_EditModeAuto", 380, 200)
+  autoPanel:SetPoint("TOPLEFT", main, "BOTTOMLEFT", 0, -6)
+  W.CloseButton(autoPanel, function() autoPanel:Hide() end)
+  W.Label(autoPanel, "GameFontHighlightLarge", "Automatic Layouts", "TOP", autoPanel, "TOP", 0, -15)
+  for i, kind in ipairs(Layouts.AUTO_KINDS) do
+    local y = 52 + (i - 1) * 34
+    W.Label(autoPanel, MEDIUM, AUTO_LABELS[kind], "TOPLEFT", autoPanel, "TOPLEFT", 28, -(y + 4))
+    local dd = W.Dropdown(autoPanel, "AFUI_EditModeAuto_" .. kind, 225)
+    dd:SetPoint("TOPLEFT", autoPanel, "TOPLEFT", 110, -y)
+    dd.SetItems(function() return D.AutoItems(kind) end)
+    autoDD[kind] = dd
+  end
+  local hint = W.Label(autoPanel, "GameFontNormalSmall", "The layout changes when your group changes: solo, party or raid. None leaves it as it is. Out of combat only.", "TOPLEFT", autoPanel, "TOPLEFT", 28, -158)
+  hint:SetWidth(324); hint:SetJustifyH("LEFT")
+end
+
+function D.ToggleAuto()
+  buildAuto()
+  if autoPanel:IsShown() then autoPanel:Hide() else D.RefreshAuto(); autoPanel:Show() end
+end
+
 ---------------------------------------------------------------- settings window rows
 local function clean(v) return math.floor(v * 100 + 0.5) / 100 end
 
@@ -520,6 +568,96 @@ function D.RevertSystem(key)
   D.Reload()
 end
 
+---------------------------------------------------------------- placement rows (every system): X / Y, off-screen warning, copy settings
+local place = {}
+local COPY_TEXT = "Copy Settings From..."
+
+local function round(v) return math.floor(v + 0.5) end
+
+-- The X / Y boxes show the selection box's top left corner in UI units from the screen's top left.
+local function fillPlacement()
+  local e = EM.selected
+  if not (place.x and e) then return end
+  place.key = e.key -- the system the boxes were filled for: a box that loses focus after the selection moved on still means this one
+  local l, t = EM.BoxRect(e)
+  place.x:SetText(tostring(round(l))); place.y:SetText(tostring(round(t)))
+end
+
+-- Typed numbers move the box; anything else puts the real values back. A box left without an edit changes nothing.
+local function applyPlacement()
+  local e = place.key and EM.systems[place.key]
+  if not (e and settings and settings:IsShown()) then return end
+  local x, y = tonumber(place.x:GetText()), tonumber(place.y:GetText())
+  local l, t = EM.BoxRect(e)
+  if x and y and (round(x) ~= round(l) or round(y) ~= round(t)) then EM.SetBoxPosition(e.key, round(x), round(y)) end
+  fillPlacement()
+end
+
+local function buildPlacement()
+  if place.x then return end
+  place.xLabel = W.Label(settings, MEDIUM, "X", "TOPLEFT"); place.yLabel = W.Label(settings, MEDIUM, "Y", "TOPLEFT")
+  place.xBox, place.x = editBox(settings, "AFUI_EditModeBoxX", 80, 24)
+  place.yBox, place.y = editBox(settings, "AFUI_EditModeBoxY", 80, 24)
+  for _, eb in ipairs({ place.x, place.y }) do
+    eb:SetScript("OnEnterPressed", function(self) applyPlacement(); self:ClearFocus() end)
+    eb:SetScript("OnEditFocusLost", applyPlacement)
+    eb:SetScript("OnEscapePressed", function(self) fillPlacement(); self:ClearFocus() end) -- the typing is dropped
+  end
+  place.x:SetScript("OnTabPressed", function() place.y:SetFocus() end)
+  place.y:SetScript("OnTabPressed", function() place.x:SetFocus() end)
+  place.warn = W.Label(settings, "GameFontRed", "Partly off screen", "TOPLEFT")
+  place.fit = W.RedButton(settings, "AFUI_EditModeFit", "Fit to screen", 150, 28, nil, 0, 0, function()
+    if EM.selected then EM.FitToScreen(EM.selected.key) end
+  end)
+  place.copy = W.Dropdown(settings, "AFUI_EditModeCopyDropDown", 303)
+  place.copy.SetItems(function()
+    local items, e = {}, EM.selected
+    for _, src in ipairs(e and EM.CopySources(e) or {}) do
+      items[#items + 1] = { text = src.label, func = function()
+        EM.CopySettings(src.key, e.key)
+        place.copy:SetText(COPY_TEXT)
+        D.Reload()
+      end }
+    end
+    return items
+  end)
+end
+
+-- Lays the rows out from `y`; returns the y under them.
+local function layoutPlacement(entry, y)
+  buildPlacement()
+  local at = function(f, x, dy) f:ClearAllPoints(); f:SetPoint("TOPLEFT", settings, "TOPLEFT", x, -dy) end
+  at(place.xLabel, 20, y + 7); at(place.xBox, 38, y + 4); at(place.yLabel, 150, y + 7); at(place.yBox, 168, y + 4)
+  for _, f in ipairs({ place.xLabel, place.xBox, place.yLabel, place.yBox }) do f:Show() end
+  fillPlacement()
+  y = y + ROW_H + 2
+  local _, off = EM.OffScreenOf(entry)
+  place.off = off and true or false
+  if off then
+    at(place.warn, 20, y + 9); at(place.fit, 170, y + 2)
+    place.warn:Show(); place.fit:Show()
+    y = y + ROW_H + 2
+  else
+    place.warn:Hide(); place.fit:Hide()
+  end
+  if #EM.CopySources(entry) > 0 then
+    at(place.copy, 20, y + 3.5)
+    place.copy:SetText(COPY_TEXT); place.copy:Show()
+    y = y + ROW_H + 2
+  else
+    place.copy:Hide()
+  end
+  return y
+end
+
+-- A move, size or scale: the boxes follow, and the window grows or shrinks when the warning comes or goes.
+local function refreshPlacement(key)
+  local e = EM.selected
+  if not (e and e.key == key and place.x and settings and settings:IsShown()) then return end
+  local _, off = EM.OffScreenOf(e)
+  if (off and true or false) ~= place.off then D.ShowSettings(e) else fillPlacement() end
+end
+
 -- Shows the settings window for `entry`, one widget per schema entry, with the live values.
 function D.ShowSettings(entry)
   if not settings then return end
@@ -552,6 +690,7 @@ function D.ShowSettings(entry)
   end)
   refreshing = false -- never left stuck by a failing row builder
   if not built then error(err, 0) end
+  y = layoutPlacement(entry, y)
   y = y - 2
   -- Revert Changes 12 px under the rows, Reset To Default Position (a 330 wide extra button) 20 below it
   settings.revert:ClearAllPoints(); settings.revert:SetPoint("TOPLEFT", settings, "TOPLEFT", 20, -(y + 12))
@@ -636,6 +775,7 @@ function D.Refresh()
   enable(buttons.save, EM.dirty and true or false)
   enable(buttons.revert, EM.dirty and true or false)
   updateRevert()
+  if autoPanel then D.RefreshAuto() end -- a layout deleted or renamed
 end
 
 -- The account settings widgets follow the saved values.
@@ -659,6 +799,7 @@ function D.Reload()
 end
 EM.Watch(function(key, field)
   D.Refresh()
+  refreshPlacement(key)
   local e = EM.selected
   if field and e and e.key == key and settings and settings:IsShown() then -- a setting that shows or hides other rows
     for _, def in ipairs(e.settingsSchema) do
@@ -733,6 +874,7 @@ function D.Build()
   dropdown = W.Dropdown(main, "AFUI_EditModeLayoutDropDown", 220)
   dropdown:SetPoint("TOPLEFT", main, "TOPLEFT", 25, -52)
   dropdown.SetItems(D.MenuItems)
+  W.RedButton(main, "AFUI_EditModeAutoButton", "Automatic Layouts...", 210, 28, "TOPRIGHT", -25, -50, D.ToggleAuto)
   local layoutLabel = main:CreateFontString(nil, "ARTWORK", "GameFontNormal")
   layoutLabel:SetWidth(96); layoutLabel:SetHeight(20); layoutLabel:SetJustifyH("LEFT")
   layoutLabel:SetPoint("BOTTOMLEFT", dropdown, "TOPLEFT", 0, 0)
@@ -799,5 +941,6 @@ EM.OnClose = function()
   askOpts = nil; D.after = nil
   W.CloseMenu()
   if main then main:Hide(); ask:Hide(); settings:Hide() end
+  if autoPanel then autoPanel:Hide() end
 end
 EM.OnSelect = function(entry) D.ShowSettings(entry) end

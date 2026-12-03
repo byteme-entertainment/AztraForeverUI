@@ -398,7 +398,8 @@ end
 
 local function build(key)
   local unit = key
-  local u = { key = key, unit = unit, settings = { showPortrait = true, scale = 1, buffsOnTop = key == "target" }, pulse = {}, lowPulse = {} }
+  local u = { key = key, unit = unit, settings = { showPortrait = true, scale = 1, buffsOnTop = false, iconScale = 1, maxRows = 6, onlyMyDebuffs = false,
+    hideBuffs = false, hideDebuffs = false, hidden = false }, pulse = {}, lowPulse = {} }
   local L = LAYOUT[key:match("^party%d$") and "party" or key]
   local name = "AFUI_" .. key:sub(1, 1):upper() .. key:sub(2) .. "Frame"
   local f = CreateFrame("Button", name, UIParent, "SecureUnitButtonTemplate")
@@ -754,15 +755,21 @@ local function build(key)
   -- friendly: buffs then debuffs, hostile: debuffs first (UF/shared/targetframeauracontainer.lua, targetframeaurashared.lua).
   local function targetAuras()
     local friendly = UnitIsFriend("player", unit)
+    local cfg = u.settings
     local debuffs = {}
-    for _, a in ipairs(scan(unit, "HARMFUL", 16)) do
-      if a.mine or not a.byPlayer or friendly or UnitIsPlayer(unit) then debuffs[#debuffs + 1] = a end
+    if not cfg.hideDebuffs then
+      for _, a in ipairs(scan(unit, "HARMFUL", 16)) do
+        if cfg.onlyMyDebuffs then
+          if a.mine then debuffs[#debuffs + 1] = a end
+        elseif a.mine or not a.byPlayer or friendly or UnitIsPlayer(unit) then debuffs[#debuffs + 1] = a end
+      end
     end
-    local groups = { { scan(unit, "HELPFUL", 32), u.buffs, "HELPFUL" }, { debuffs, u.debuffs, "HARMFUL" } }
+    local iconScale, maxRows = cfg.iconScale or 1, cfg.maxRows or 6
+    local groups = { { cfg.hideBuffs and {} or scan(unit, "HELPFUL", 32), u.buffs, "HELPFUL" }, { debuffs, u.debuffs, "HARMFUL" } }
     if not friendly then groups[1], groups[2] = groups[2], groups[1] end
     local tot, steal = u.totShown, not UnitIsUnit("player", unit)
-    -- "Buffs On Top" (Edit Mode, Mat's layout has it ticked): the block sits on the frame, its first line at the bottom and the lines
-    -- growing up (container BOTTOMLEFT on the art's TOPLEFT +5, -6, targetframe.lua).
+    -- "Buffs On Top" (Edit Mode > Target Frame, off by default: the frame sits at the top of the screen and the block would leave it): the block
+    -- sits on the frame, its first line at the bottom and the lines growing up (container BOTTOMLEFT on the art's TOPLEFT +5, -6, targetframe.lua).
     local top = u.settings.buffsOnTop
     u.auras:ClearAllPoints()
     if top then u.auras:SetPoint("BOTTOMLEFT", f, "TOPLEFT", L.art[2] + 5, L.art[3] - 6)
@@ -770,13 +777,18 @@ local function build(key)
     local x, y, lineH, lines = 0, 0, 0, 0
     for _, grp in ipairs(groups) do
       local list, buttons, filter = grp[1], grp[2], grp[3]
+      local keepX, keepY, keepH = x, y, lineH -- a group that gets no room (Max Rows reached) leaves the block as it was
       if #list > 0 and lineH > 0 then y = y - lineH - 3; x = 0; lineH = 0 end
+      local placed = 0
       for i, a in ipairs(list) do
-        local size = a.mine and 21 or 17
+        local size = (a.mine and 21 or 17) * iconScale
+        local newLine = lineH == 0 or x + size > ((tot and lines <= 2) and 101 or 122)
+        if newLine and lines >= maxRows then break end
         if lineH == 0 then lines = lines + 1
-        elseif x + size > ((tot and lines <= 2) and 101 or 122) then
+        elseif newLine then
           y = y - lineH - 3; x = 0; lineH = 0; lines = lines + 1
         end
+        placed = i
         local b = buttons[i] or newAura(u.auras, unit, filter, 1)
         buttons[i] = b
         b:ClearAllPoints()
@@ -785,7 +797,8 @@ local function build(key)
         x = x + size + 3
         if size > lineH then lineH = size end
       end
-      for i = #list + 1, #buttons do buttons[i]:Hide() end
+      if placed == 0 then x, y, lineH = keepX, keepY, keepH end
+      for i = placed + 1, #buttons do buttons[i]:Hide() end
     end
     u.auraRows = lines
     u.auras:SetHeight(math.max(1, lineH - y))
@@ -795,7 +808,7 @@ local function build(key)
   -- Party/pet: up to 4 debuffs, 15 px, 2 apart; party status glow takes the first one's colour (shared/partymemberframe.lua).
   -- Target of target: 4 debuffs, 12 px, in a 2x2 block right of the frame.
   local function smallAuras()
-    local list = scan(unit, "HARMFUL", 4)
+    local list = u.settings.hideDebuffs and {} or scan(unit, "HARMFUL", 4)
     for i = 1, 4 do
       local a, b = list[i], u.debuffs[i]
       if a then
@@ -869,6 +882,7 @@ local function build(key)
     local g = AFUI.UnitFrameGeometry(key, s.showPortrait ~= false)
     u.geo = g
     f:SetWidth(g.w); f:SetHeight(g.h); f:SetScale(s.scale or 1)
+    f:EnableMouse(not s.hidden)
     local ins = L.insets or { 0, 0, 0, 0 }
     f:SetHitRectInsets(ins[1], ins[2], ins[3], ins[4])
     local pr = g.portrait
@@ -906,7 +920,7 @@ local function build(key)
     unit = on and "player" or key
     u.unit = unit
     if on then
-      f:SetAlpha(1)
+      u.SetFrameAlpha(1)
       u.Update()
     else
       u.SetName() -- nothing stale for when the frame shows again
@@ -914,8 +928,18 @@ local function build(key)
     end
   end
 
+  -- Hidden: the frame is drawn at alpha 0 at once (drawing only, safe in combat); its mouse is switched off in applyNow, out of combat.
+  -- Edit Mode shows a hidden frame while it is open, so it can still be placed.
+  function u.SetFrameAlpha(a)
+    u.nominal = a
+    local EM = AFUI.EditMode
+    local editing = EM and EM.IsOpen and EM.IsOpen()
+    f:SetAlpha((u.settings.hidden and not editing) and 0 or a)
+  end
+
   function u.ApplySettings(settings)
     for k, v in pairs(settings or {}) do u.settings[k] = v end
+    u.SetFrameAlpha(u.nominal or 1)
     AFUI.RunOutOfCombat(u.applyNow)
   end
 
@@ -937,7 +961,7 @@ local function totUpdate()
   local u, t = AFUI.Units.targettarget, AFUI.Units.target
   if u.preview then return end -- Edit Mode shows it with the player's data
   local on = totShown() and true or false
-  u.frame:SetAlpha(on and 1 or 0)
+  u.SetFrameAlpha(on and 1 or 0)
   if t.totShown ~= on then t.totShown = on; t.UpdateAuras() end
   if on then u.Update() end
 end
@@ -980,6 +1004,9 @@ AFUI.Units.ApplyPartyVisibility = applyPartyVisibility
 
 local function each(fn) for _, key in ipairs(KEYS) do fn(AFUI.Units[key]) end end
 
+-- Edit Mode closed: a frame hidden while it was open goes back to alpha 0 (drawing only, safe in combat).
+function AFUI.Units.RefreshHidden() each(function(u) u.SetFrameAlpha(u.nominal or 1) end) end
+
 -- Edit Mode shows target, target of target, pet and party with the player's own data (u.Preview) and keeps them shown: their
 -- unit watch comes off and they are Show()n. Those are protected calls, so they only run out of combat. Opening is refused in
 -- combat; closing in combat restores the drawing at once, hides the empty shells by alpha, and puts the watches back after.
@@ -998,7 +1025,7 @@ local function hidePreview()
     if u.key == "player" then return end
     u.pending = nil
     RegisterUnitWatch(u.frame)
-    u.frame:SetAlpha(1)
+    u.SetFrameAlpha(1)
   end)
   applyPartyVisibility()
   totUpdate()
@@ -1007,7 +1034,7 @@ end
 
 -- Frames waiting for their watch (closed in combat) show only while their unit exists.
 local function settlePending()
-  each(function(u) if u.pending then u.frame:SetAlpha(UnitExists(u.unit) and 1 or 0) end end)
+  each(function(u) if u.pending then u.SetFrameAlpha(UnitExists(u.unit) and 1 or 0) end end)
 end
 
 -- set (optional): the unit keys that are previewed, the others stay as in the game (Forever's account checkboxes). Nil: all of them.
