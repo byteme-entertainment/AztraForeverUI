@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.99.3 Beta (latest)
+## 0.99.4 Beta (latest)
+
+- **Controlled unit's skills on bar 1 (2.5.3).** While you control another unit (Teron Gorefiend's ghost, Razorgore, Mind Control, Razuvious's understudies, chess pieces, the blue dragon), its skills replace bar 1 and your bar-1 keys cast them. Your spells come back when it ends. The pet bar stays for your pet. New and not yet confirmed in a raid: please report how it behaves.
+- If nothing changes while you control a unit, run `/afui bug` during it and send the output. `/afui possessname <name>` adds a missing unit name.
+- Switch it off in Settings > Action Bars: "Possessed unit's skills on bar 1".
+
+## 0.99.3 Beta
 
 - **Edit Mode: exact placement.** X and Y boxes in every frame's settings window, and arrow keys nudge the selected frame (Shift moves 10).
 - **Edit Mode: off-screen warning.** A frame sticking out of the screen turns red, with a **Fit to screen** button.

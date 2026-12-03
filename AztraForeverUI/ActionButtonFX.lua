@@ -55,7 +55,7 @@ end
 
 ---------------------------------------------------------------- what a button stands for
 local function kindOf(name)
-  if name:find("^PetActionButton") then return "pet" end
+  if name:find("^PetActionButton") or name:find("^AFUI_PossessSkillButton") then return "pet" end
   if name:find("^StanceButton") or name:find("^ShapeshiftButton") then return "stance" end
   if name:find("^PossessButton") then return "possess" end
   return "action"

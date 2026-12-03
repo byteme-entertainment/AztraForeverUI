@@ -44,13 +44,15 @@ local function Update()
   ClearOverrideBindings(owner)
   if not AFUI.ModuleEnabled("actionbars") then return end -- another addon owns the bars and their keys (AddonCompat.lua)
   for _, b in ipairs(buttons) do
-    if not b:GetAttribute("statehidden") then
+    local hidden = b:GetAttribute("statehidden")
+    if not hidden or hidden == "afui" then -- "afui": only covered while a possessed unit's skills are up (PossessBar.lua)
       for _, key in ipairs({ GetBindingKey(b.afuiBinding) }) do
         SetOverrideBindingClick(owner, false, key, b:GetName())
       end
       SetHotkey(b)
     end
   end
+  if AFUI.PossessSkills then AFUI.PossessSkills.Apply() end -- 2.5.3: its keys and layout follow bar 1
 end
 AFUI.UpdateBindings = Update -- ActionBars re-runs it after a relayout
 

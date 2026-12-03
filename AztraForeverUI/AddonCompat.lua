@@ -28,7 +28,7 @@ AC.decided, AC.why = {}, {}
 AC.GROUPS = {
   { id = "bags", key = "useBags", label = "Bags & Bank", modules = { "Bags", "Bank" },
     tip = "The combined bags window and the combined bank window." },
-  { id = "actionbars", key = "useActionBars", label = "Action bars", modules = { "ActionBars", "ActionButtonFX", "BarExtras" },
+  { id = "actionbars", key = "useActionBars", label = "Action bars", modules = { "ActionBars", "ActionButtonFX", "BarExtras", "PossessSkills" },
     tip = "The action bars, pet and stance bars, XP bar, menu and bag buttons, end caps and the bar key bindings." },
   { id = "unitframes", key = "useUnitFrames", label = "Unit frames", modules = { "UnitFrames", "CastBars" },
     tip = "Player, target, target of target, pet and party member frames, and the cast bars." },

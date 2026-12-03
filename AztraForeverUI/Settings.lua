@@ -251,6 +251,9 @@ def { category = "actionbars", key = "rangeTint", label = "Tint buttons out of r
 def { category = "actionbars", key = "procGlow", label = "Glow on procs", default = true,
   tooltip = "Lights the border of a button when its ability just became usable (a proc)." }
 
+def { category = "actionbars", key = "possessSkills", label = "Possessed unit's skills on bar 1", default = true,
+  tooltip = "While you control another unit (Teron Gorefiend's ghost, Mind Control, the Karazhan chess pieces ...) its abilities replace your spells on bar 1 and the pet bar steps aside. /afui possessname adds a unit that is missed." }
+
 -- Chat
 def { category = "chat", key = "chatTimestamps", type = "dropdown", label = "Chat timestamps", default = "none",
   values = { { "none", "None" }, "15:27", "15:27:32", "03:27 PM", "03:27:32 PM" },
@@ -405,7 +408,7 @@ def { category = "about", type = "text", id = "aboutCmds", lines = 2,
 def { category = "about", type = "text", id = "aboutThanks", lines = 2,
   text = "|cffffd100Thank you for using and supporting Aztra's Forever UI.|r Made with love by Aztra." }
 def { category = "about", type = "text", id = "aboutCrusader", lines = 2,
-  text = "|cffffd100Version 0.99.3 Beta.|r This addon was specifically designed for |cff66ccffCrusader-Storm|r. Please report anything odd you find while testing." }
+  text = "|cffffd100Version 0.99.4 Beta.|r This addon was specifically designed for |cff66ccffCrusader-Storm|r. Please report anything odd you find while testing." }
 -- WoW cannot open a browser: a link button shows the url in a small box, Ctrl+C copies it.
 S.LINKS = {} -- add { id, label, url } entries here; each one becomes a button on the About page
 S.LINK_HINT = "Press Ctrl+C to copy, then paste in your browser"

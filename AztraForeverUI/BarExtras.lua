@@ -845,6 +845,8 @@ for _, d in ipairs(EXTRAS) do
 end
 
 local function UpdateStanceDriver() ApplyDriver(EXTRAS[2]) end
+-- PossessBar.lua (2.5.3): the pet bar steps aside while a controlled unit's skills are on bar 1. Out of combat only.
+function AFUI.SetPetBarDriver(driver) EXTRAS[1].driver = driver; ApplyDriver(EXTRAS[1]) end
 
 -- Blizzard re-anchors ShapeshiftButton1 for single-form classes and re-shows buttons; keep ours in place.
 local function Relayout()

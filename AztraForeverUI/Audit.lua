@@ -1317,6 +1317,7 @@ function A.BarLines()
     out[#out + 1] = string.format("bar %s (%s): shown=%s x=%.0f y=%.0f action=%s key=%s", r[1], r[2], tostring(f and f:IsShown()), f and f:GetLeft() or -1, f and f:GetBottom() or -1, tostring(act), tostring(key))
   end
   for _, l in ipairs(A.PageLines()) do out[#out + 1] = l end
+  if AFUI.PossessSkills then for _, l in ipairs(AFUI.PossessSkills.Lines()) do out[#out + 1] = l end end
   return out
 end
 Slash.Register("bars", function()
