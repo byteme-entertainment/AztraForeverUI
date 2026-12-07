@@ -6,7 +6,7 @@ local Q = {}
 AFUI.QoL = Q
 
 Q.DEFAULTS = {
-  bagItemLevel = true, charItemLevel = true, tooltipSellPrice = true,
+  bagItemLevel = true, charItemLevel = true, charGearScore = true, tooltipSellPrice = true,
   sellJunkButton = true, autoSellJunk = false, bagNewGlow = true, bagKeyring = true,
   barGlow = true,
   bagQuestMarker = true, bagUpgradeArrow = true, bagAutoOpen = true, bagGroupCategory = false, bagDontSell = true,

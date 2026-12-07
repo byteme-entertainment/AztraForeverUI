@@ -1,8 +1,8 @@
 ## Interface: 20503
 ## Title: Aztra's Forever UI
-## Notes: Forever-style interface for WoW TBC. Specifically designed for Crusader-Storm. Version 0.99.4 Beta.
+## Notes: Forever-style interface for WoW TBC. Specifically designed for Crusader-Storm. Version 0.99.5 Beta.
 ## Author: Aztra
-## Version: 0.99.4-beta
+## Version: 0.99.5-beta
 ## SavedVariables: AztraForeverUIDB
 ## SavedVariablesPerCharacter: AztraForeverUICharDB
 

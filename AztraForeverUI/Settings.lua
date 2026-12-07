@@ -276,7 +276,9 @@ def { category = "tooltips", key = "tooltipSellPrice", label = "Vendor price in 
 def { category = "tooltips", key = "bagItemLevel", label = "Item level in the bags", default = true,
   tooltip = "Writes the item level of each piece of gear in the corner of its bag slot." }
 def { category = "tooltips", key = "charItemLevel", label = "Item level on the character", default = true,
-  tooltip = "Writes the item level of each equipped piece on its slot in the character window." }
+  tooltip = "Writes the item level of each equipped piece on its slot in the character window, and your average above the weapons." }
+def { category = "tooltips", key = "charGearScore", label = "GearScore on the character", default = true,
+  tooltip = "Shows your GearScore above the weapon slots, grey, green, blue, purple or orange by how high it is." }
 def { category = "tooltips", key = "sellJunkButton", label = "Sell Junk button at vendors", default = true,
   tooltip = "Adds a button to the vendor window that sells every grey item in your bags at once." }
 def { category = "tooltips", key = "autoSellJunk", label = "Sell junk automatically", default = false,
@@ -408,7 +410,7 @@ def { category = "about", type = "text", id = "aboutCmds", lines = 2,
 def { category = "about", type = "text", id = "aboutThanks", lines = 2,
   text = "|cffffd100Thank you for using and supporting Aztra's Forever UI.|r Made with love by Aztra." }
 def { category = "about", type = "text", id = "aboutCrusader", lines = 2,
-  text = "|cffffd100Version 0.99.4 Beta.|r This addon was specifically designed for |cff66ccffCrusader-Storm|r. Please report anything odd you find while testing." }
+  text = "|cffffd100Version 0.99.5 Beta.|r This addon was specifically designed for |cff66ccffCrusader-Storm|r. Please report anything odd you find while testing." }
 -- WoW cannot open a browser: a link button shows the url in a small box, Ctrl+C copies it.
 S.LINKS = {} -- add { id, label, url } entries here; each one becomes a button on the About page
 S.LINK_HINT = "Press Ctrl+C to copy, then paste in your browser"

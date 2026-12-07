@@ -149,10 +149,6 @@ function CF.StatSections()
   local level = UnitLevel and UnitLevel("player") or 0
 
   local gen = section("General")
-  if AFUI.ItemLevel and AFUI.QoL and AFUI.QoL.Get("charItemLevel") then -- "Item Level: 123", the average of the equipped gear (Bags.lua, AFUI.ItemLevel)
-    local avg = AFUI.ItemLevel.EquippedAverage()
-    add(gen, "Item Level", num(avg), "Item Level " .. num(avg), "The average item level of your equipped gear.")
-  end
   local hp = call("UnitHealthMax", "player")
   if hp then add(gen, "Health", num(hp), "Health " .. num(hp), "Total health: you die when it reaches zero.") end
   local ptype, ptoken = call("UnitPowerType", "player")
@@ -263,6 +259,59 @@ function CF.PlaceDurability(pd)
       end
     end
   end
+end
+
+---------------------------------------------------------------- GearScore and item level
+-- GearScore as GearScore Lite counts it at level 70: per item floor((ilvl - A) / B * slot * 1.8618 * quality), 2% of the slot's weight off a piece
+-- that could be enchanted and is not; hunters count the ranged weapon up and melee weapons down. A GearScore addon that is loaded wins, so the
+-- number matches its tooltips.
+local GS_FORMULA = { [4] = { 26, 1.2 }, [3] = { 0.75, 1.8 }, [2] = { 8, 2 } } -- rarity -> A, B
+local GS_SLOT = { INVTYPE_HEAD = 1, INVTYPE_NECK = 0.5625, INVTYPE_SHOULDER = 0.75, INVTYPE_CHEST = 1, INVTYPE_ROBE = 1, INVTYPE_WAIST = 0.75,
+  INVTYPE_LEGS = 1, INVTYPE_FEET = 0.75, INVTYPE_WRIST = 0.5625, INVTYPE_HAND = 0.75, INVTYPE_FINGER = 0.5625, INVTYPE_TRINKET = 0.5625,
+  INVTYPE_CLOAK = 0.5625, INVTYPE_2HWEAPON = 2, INVTYPE_WEAPON = 1, INVTYPE_WEAPONMAINHAND = 1, INVTYPE_WEAPONOFFHAND = 1, INVTYPE_SHIELD = 1,
+  INVTYPE_HOLDABLE = 1, INVTYPE_RANGED = 0.3164, INVTYPE_RANGEDRIGHT = 0.3164, INVTYPE_THROWN = 0.3164, INVTYPE_RELIC = 0.3164 }
+local GS_NO_ENCHANT = { INVTYPE_NECK = true, INVTYPE_WAIST = true, INVTYPE_FINGER = true, INVTYPE_TRINKET = true, INVTYPE_HOLDABLE = true,
+  INVTYPE_RELIC = true, INVTYPE_THROWN = true }
+
+function CF.ItemScore(rarity, ilvl, loc, enchanted)
+  local slot = GS_SLOT[loc or ""]
+  if not (slot and rarity and ilvl) then return 0 end
+  local quality = 1
+  if rarity == 5 then rarity, quality = 4, 1.3 elseif rarity < 2 then rarity, quality = 2, 0.005 end
+  local f = GS_FORMULA[rarity]
+  if not f then return 0 end
+  local score = math.max(0, math.floor((ilvl - f[1]) / f[2] * slot * 1.8618 * quality))
+  if not enchanted and not GS_NO_ENCHANT[loc] then score = math.floor(score * (1 - 0.02 * slot)) end
+  return score
+end
+
+function CF.GearScore()
+  if type(_G.GearScore_GetScore) == "function" then
+    local ok, v = pcall(_G.GearScore_GetScore, UnitName and UnitName("player"), "player")
+    if ok and type(v) == "number" then return v end
+  end
+  if not (GetInventoryItemLink and GetItemInfo) then return 0 end
+  local hunter = select(2, UnitClass("player")) == "HUNTER"
+  local total = 0
+  for id = 1, 18 do
+    local link = id ~= 4 and GetInventoryItemLink("player", id) -- 4: the shirt
+    if link then
+      local _, _, rarity, ilvl, _, _, _, _, loc = GetItemInfo(link)
+      local score = CF.ItemScore(rarity, ilvl, loc, (tonumber(link:match("item:%d+:(%d*)")) or 0) > 0)
+      if hunter and (id == 16 or id == 17) then score = score * 0.3164 elseif hunter and id == 18 then score = score * 5.3224 end
+      total = total + score
+    end
+  end
+  return math.floor(total)
+end
+
+-- grey, green, blue, purple, orange: the item quality colours, by how far the number is (GearScore in steps of 400, item level by TBC's tiers)
+local TIER_COLOR = { { 0.62, 0.62, 0.62 }, { 0.12, 1, 0 }, { 0, 0.55, 1 }, { 0.72, 0.35, 1 }, { 1, 0.5, 0 } }
+CF.SCORE_STEPS, CF.LEVEL_STEPS = { 800, 1200, 1600, 2000 }, { 90, 110, 120, 141 }
+function CF.Tier(value, steps)
+  local t = 1
+  for _, s in ipairs(steps) do if value >= s then t = t + 1 end end
+  return t, TIER_COLOR[t]
 end
 
 ---------------------------------------------------------------- the window
@@ -719,6 +768,68 @@ local function setup()
   local font, size = levelText:GetFont()
   if font then levelText:SetFont(font, size or 16, "OUTLINE") end
 
+  -- two plates above the weapon slots: GearScore and Item Level, a small gold title over the number in its tier colour
+  local BOX_W, BOX_H, BOX_GAP = 96, 46, 8
+  local function scoreBox(name, title, tipText, steps)
+    local b = CreateFrame("Frame", name, pd)
+    b:SetWidth(BOX_W); b:SetHeight(BOX_H); b:SetFrameLevel(pd:GetFrameLevel() + 12); b:EnableMouse(true)
+    local bg = b:CreateTexture(nil, "BACKGROUND"); bg:SetPoint("TOPLEFT", b, 3, -3); bg:SetPoint("BOTTOMRIGHT", b, -3, 3)
+    AFUI.SetColor(bg, 0.05, 0.04, 0.03, 0.82)
+    local edge = nineSlice(b, "BORDER", "common-insideframe-c60", 20, 10)
+    if edge.Place then edge.Place(b, 0, 0, 0, 0) end
+    b.title = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    b.title:SetPoint("TOP", b, "TOP", 0, -6); b.title:SetText(title)
+    b.value = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+    b.value:SetPoint("BOTTOM", b, "BOTTOM", 0, 6)
+    local font = b.value:GetFont()
+    if font then b.value:SetFont(font, 18, "OUTLINE") end
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:SetText(title .. " " .. (self.number or 0), 1, 1, 1)
+      GameTooltip:AddLine(tipText, 1, 0.82, 0, true)
+      for _, s in ipairs(steps) do
+        if (self.number or 0) < s then GameTooltip:AddLine("Next colour at " .. s .. ".", 0.7, 0.7, 0.7); break end
+      end
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b.steps = steps
+    return b
+  end
+  local scoreBoxes = {
+    { box = scoreBox("AFUI_GearScoreBox", "GearScore", "Your equipped gear, counted as GearScore Lite does.", CF.SCORE_STEPS),
+      key = "charGearScore", value = function() return CF.GearScore() end },
+    { box = scoreBox("AFUI_ItemLevelBox", "Item Level", "The average item level of your equipped gear.", CF.LEVEL_STEPS),
+      key = "charItemLevel", value = function() return AFUI.ItemLevel and AFUI.ItemLevel.EquippedAverage() or 0 end },
+  }
+  CF.ScoreBoxes = scoreBoxes
+  function CF.RefreshScores()
+    local shown = {}
+    for _, e in ipairs(scoreBoxes) do
+      local on = not AFUI.QoL or AFUI.QoL.Get(e.key) ~= false
+      if on then
+        local n = math.floor(e.value() + 0.5)
+        local _, c = CF.Tier(n, e.box.steps)
+        e.box.number = n
+        e.box.value:SetText(n); e.box.value:SetTextColor(c[1], c[2], c[3])
+        shown[#shown + 1] = e.box
+      end
+      setShown(e.box, on)
+    end
+    local left = LEFT_W / 2 - (#shown * BOX_W + (#shown - 1) * BOX_GAP) / 2
+    for i, b in ipairs(shown) do
+      b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", cf, "TOPLEFT", left + (i - 1) * (BOX_W + BOX_GAP), -(H - 30 - SLOT - 7))
+    end
+    -- GearScore Lite writes its own two lines on this window: ours replaces them
+    local mine = scoreBoxes[1].box:IsShown() and 0 or 1
+    for _, n in ipairs({ "PersonalGearScore", "GearScore2" }) do
+      if _G[n] and _G[n].SetAlpha then _G[n]:SetAlpha(mine) end
+    end
+  end
+  if AFUI.QoL and AFUI.QoL.Watch then
+    AFUI.QoL.Watch("charGearScore", CF.RefreshScores); AFUI.QoL.Watch("charItemLevel", CF.RefreshScores)
+  end
+
   local statList = newList(rightHost, "AFUI_CharacterStatList")
   statList.sf:SetPoint("TOPLEFT", rightHost, "TOPLEFT", VIEW.x, -VIEW.top)
   statList.sf:SetPoint("BOTTOMRIGHT", rightHost, "BOTTOMLEFT", VIEW.x + VIEW.w, VIEW.bottom)
@@ -769,6 +880,7 @@ local function setup()
   end
   local function refreshStats()
     levelText:SetText(CF.LevelLine(UnitLevel("player"), UnitClass("player")))
+    CF.RefreshScores()
     if not rightHost:IsShown() then return end
     for i, t in ipairs(tabs) do setShown(t.sel, i == pane) end
     local titles = call("PlayerTitleDropDown_IsTitleAvailable")

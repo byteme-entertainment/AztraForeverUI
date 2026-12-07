@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.99.4 Beta (latest)
+## 0.99.5 Beta (latest)
+
+- **GearScore and Item Level** on the character window, in two boxes above the weapon slots. Grey, green, blue, purple or orange by how high the number is; hover a box to see where the next colour starts.
+- GearScore Lite is not needed. If you have it, the box shows its number and replaces its small text.
+- Each box has its own switch in Settings. The "Item Level" line left the stat list, since the box shows it.
+
+## 0.99.4 Beta
 
 - **Controlled unit's skills on bar 1 (2.5.3).** While you control another unit (Teron Gorefiend's ghost, Razorgore, Mind Control, Razuvious's understudies, chess pieces, the blue dragon), its skills replace bar 1 and your bar-1 keys cast them. Your spells come back when it ends. The pet bar stays for your pet. New and not yet confirmed in a raid: please report how it behaves.
 - If nothing changes while you control a unit, run `/afui bug` during it and send the output. `/afui possessname <name>` adds a missing unit name.
