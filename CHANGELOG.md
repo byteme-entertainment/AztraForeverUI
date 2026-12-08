@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.99.5 Beta (latest)
+## 0.99.6 Beta (latest)
+
+- **GearScore and Item Level when you inspect a player**, in two boxes above their weapon slots. They read "..." until the items have loaded, and follow the same two switches in Settings as yours.
+- **Follow player on the world map (2.5.3).** Tick it in the map's top right corner and a zoomed map moves with you, so your arrow stays in view. Off until you tick it.
+- **Mailbox (beta):** fixed an error on opening it, which also stopped the letter count, gold waiting and expiry days from updating.
+- **Mailbox (beta), open letter:** redone. The sender's name shows, the text is easier to read, the letter, money and items sit together on one panel, and the four buttons are even.
+
+## 0.99.5 Beta
 
 - **GearScore and Item Level** on the character window, in two boxes above the weapon slots. Grey, green, blue, purple or orange by how high the number is; hover a box to see where the next colour starts.
 - GearScore Lite is not needed. If you have it, the box shows its number and replaces its small text.

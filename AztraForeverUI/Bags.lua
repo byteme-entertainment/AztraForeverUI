@@ -727,9 +727,9 @@ function IL.Average(info)
   return n > 0 and math.floor(sum / n) or 0
 end
 
-function IL.EquippedAverage()
+function IL.EquippedAverage(unit)
   if not _G.GetInventoryItemLink then return 0 end
-  return IL.Average(function(id) local ilvl, _, loc = IL.Info(GetInventoryItemLink("player", id)); return ilvl, loc end)
+  return IL.Average(function(id) local ilvl, _, loc = IL.Info(GetInventoryItemLink(unit or "player", id)); return ilvl, loc end)
 end
 
 ---------------------------------------------------------------- upgrade arrow: gear that beats what is worn in its slot (item level), if the character can use it

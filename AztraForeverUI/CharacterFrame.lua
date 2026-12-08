@@ -285,16 +285,17 @@ function CF.ItemScore(rarity, ilvl, loc, enchanted)
   return score
 end
 
-function CF.GearScore()
+function CF.GearScore(unit)
+  unit = unit or "player"
   if type(_G.GearScore_GetScore) == "function" then
-    local ok, v = pcall(_G.GearScore_GetScore, UnitName and UnitName("player"), "player")
+    local ok, v = pcall(_G.GearScore_GetScore, UnitName and UnitName(unit), unit)
     if ok and type(v) == "number" then return v end
   end
   if not (GetInventoryItemLink and GetItemInfo) then return 0 end
-  local hunter = select(2, UnitClass("player")) == "HUNTER"
+  local hunter = select(2, UnitClass(unit)) == "HUNTER"
   local total = 0
   for id = 1, 18 do
-    local link = id ~= 4 and GetInventoryItemLink("player", id) -- 4: the shirt
+    local link = id ~= 4 and GetInventoryItemLink(unit, id) -- 4: the shirt
     if link then
       local _, _, rarity, ilvl, _, _, _, _, loc = GetItemInfo(link)
       local score = CF.ItemScore(rarity, ilvl, loc, (tonumber(link:match("item:%d+:(%d*)")) or 0) > 0)
@@ -366,6 +367,111 @@ local function hideRegions(host, withText)
 end
 
 local function setShown(f, on) if on then f:Show() else f:Hide() end end
+
+---------------------------------------------------------------- the GearScore / Item Level plates
+local BOX_W, BOX_H, BOX_GAP = 96, 46, 8
+-- a small gold title over the number in its tier colour
+local function scoreBox(name, parent, title, tipText, steps)
+  local b = CreateFrame("Frame", name, parent)
+  b:SetWidth(BOX_W); b:SetHeight(BOX_H); b:SetFrameLevel(parent:GetFrameLevel() + 12); b:EnableMouse(true)
+  local bg = b:CreateTexture(nil, "BACKGROUND"); bg:SetPoint("TOPLEFT", b, 3, -3); bg:SetPoint("BOTTOMRIGHT", b, -3, 3)
+  AFUI.SetColor(bg, 0.05, 0.04, 0.03, 0.82)
+  local edge = nineSlice(b, "BORDER", "common-insideframe-c60", 20, 10)
+  if edge.Place then edge.Place(b, 0, 0, 0, 0) end
+  b.title = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  b.title:SetPoint("TOP", b, "TOP", 0, -6); b.title:SetText(title)
+  b.value = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+  b.value:SetPoint("BOTTOM", b, "BOTTOM", 0, 6)
+  local font = b.value:GetFont()
+  if font then b.value:SetFont(font, 18, "OUTLINE") end
+  b:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(title .. " " .. (self.number or "..."), 1, 1, 1)
+    GameTooltip:AddLine(tipText, 1, 0.82, 0, true)
+    for _, s in ipairs(steps) do
+      if self.number and self.number < s then GameTooltip:AddLine("Next colour at " .. s .. ".", 0.7, 0.7, 0.7); break end
+    end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b.steps = steps
+  return b
+end
+
+-- fills the plates that are switched on and puts them side by side, centred on x from rel's relPoint. A value of nil reads "..." (not known yet).
+local function showScores(entries, rel, relPoint, x, y)
+  local shown = {}
+  for _, e in ipairs(entries) do
+    local on = not AFUI.QoL or AFUI.QoL.Get(e.key) ~= false
+    if on then
+      local n = e.value()
+      if n then n = math.floor(n + 0.5) end
+      local _, c = CF.Tier(n or 0, e.box.steps)
+      e.box.number = n
+      e.box.value:SetText(n or "..."); e.box.value:SetTextColor(c[1], c[2], c[3])
+      shown[#shown + 1] = e.box
+    end
+    setShown(e.box, on)
+  end
+  local left = x - (#shown * BOX_W + (#shown - 1) * BOX_GAP) / 2
+  for i, b in ipairs(shown) do
+    b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", rel, relPoint, left + (i - 1) * (BOX_W + BOX_GAP), y)
+  end
+end
+
+---------------------------------------------------------------- the same plates on the inspect window (the client's own; Blizzard_InspectUI loads on demand)
+-- Another player's items arrive a moment after the window opens: until every worn one is known the plates read "...".
+function CF.InspectKnown(unit)
+  if not (GetInventoryItemLink and GetItemInfo) then return false end
+  local any, all = false, true
+  for id = 1, 18 do
+    if id ~= 4 then
+      local link = GetInventoryItemLink(unit, id)
+      if link then any = true; if not GetItemInfo(link) then all = false end -- asking is what makes the client fetch it
+      elseif GetInventoryItemTexture and GetInventoryItemTexture(unit, id) then all = false end
+    end
+  end
+  return any and all
+end
+
+local inspectBoxes
+local inspectLater = CreateFrame("Frame")
+inspectLater:Hide()
+local function inspectSoon()
+  if inspectBoxes and InspectFrame and InspectFrame:IsShown() then inspectLater:Show() end
+end
+
+function CF.RefreshInspect()
+  local unit = inspectBoxes and InspectFrame and InspectFrame.unit
+  if not unit then return end
+  showScores(inspectBoxes, InspectSecondaryHandSlot, "TOP", 0, 6)
+end
+inspectLater:SetScript("OnUpdate", function(self) self:Hide(); CF.RefreshInspect() end) -- one redraw per frame, however many slots changed
+
+function CF.SetupInspect()
+  if inspectBoxes or not (_G.InspectPaperDollFrame and _G.InspectSecondaryHandSlot) then return end
+  if not AFUI.ModuleEnabled("character") then return end
+  local function value(fn)
+    return function()
+      local unit = InspectFrame.unit
+      if CF.InspectKnown(unit) then return fn(unit) end
+    end
+  end
+  inspectBoxes = {
+    { box = scoreBox("AFUI_InspectGearScoreBox", InspectPaperDollFrame, "GearScore", "Their equipped gear, counted as GearScore Lite does.", CF.SCORE_STEPS),
+      key = "charGearScore", value = value(function(unit) return CF.GearScore(unit) end) },
+    { box = scoreBox("AFUI_InspectItemLevelBox", InspectPaperDollFrame, "Item Level", "The average item level of their equipped gear.", CF.LEVEL_STEPS),
+      key = "charItemLevel", value = value(function(unit) return AFUI.ItemLevel and AFUI.ItemLevel.EquippedAverage(unit) or 0 end) },
+  }
+  CF.InspectBoxes = inspectBoxes
+  InspectPaperDollFrame:HookScript("OnShow", inspectSoon)
+  if _G.InspectPaperDollItemSlotButton_Update then hooksecurefunc("InspectPaperDollItemSlotButton_Update", inspectSoon) end
+  if AFUI.QoL and AFUI.QoL.Watch then AFUI.QoL.Watch("charGearScore", inspectSoon); AFUI.QoL.Watch("charItemLevel", inspectSoon) end
+  inspectSoon()
+end
+AFUI.On("ADDON_LOADED", function(_, addon) if addon == "Blizzard_InspectUI" then CF.SetupInspect() end end)
+AFUI.On("PLAYER_LOGIN", function() CF.SetupInspect() end)
+for _, e in ipairs({ "INSPECT_READY", "UNIT_INVENTORY_CHANGED", "GET_ITEM_INFO_RECEIVED" }) do AFUI.On(e, inspectSoon) end
 
 -- A scrolling row list (ScrollFrame: both clients; the content child is moved by SetVerticalScroll). rows = CF.Flatten output.
 -- o = { width, row = function(content) -> row frame, fill = function(frame, data) } lets the Reputation / Skills / PvP panes reuse the scroll box with their own rows.
@@ -768,58 +874,16 @@ local function setup()
   local font, size = levelText:GetFont()
   if font then levelText:SetFont(font, size or 16, "OUTLINE") end
 
-  -- two plates above the weapon slots: GearScore and Item Level, a small gold title over the number in its tier colour
-  local BOX_W, BOX_H, BOX_GAP = 96, 46, 8
-  local function scoreBox(name, title, tipText, steps)
-    local b = CreateFrame("Frame", name, pd)
-    b:SetWidth(BOX_W); b:SetHeight(BOX_H); b:SetFrameLevel(pd:GetFrameLevel() + 12); b:EnableMouse(true)
-    local bg = b:CreateTexture(nil, "BACKGROUND"); bg:SetPoint("TOPLEFT", b, 3, -3); bg:SetPoint("BOTTOMRIGHT", b, -3, 3)
-    AFUI.SetColor(bg, 0.05, 0.04, 0.03, 0.82)
-    local edge = nineSlice(b, "BORDER", "common-insideframe-c60", 20, 10)
-    if edge.Place then edge.Place(b, 0, 0, 0, 0) end
-    b.title = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    b.title:SetPoint("TOP", b, "TOP", 0, -6); b.title:SetText(title)
-    b.value = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    b.value:SetPoint("BOTTOM", b, "BOTTOM", 0, 6)
-    local font = b.value:GetFont()
-    if font then b.value:SetFont(font, 18, "OUTLINE") end
-    b:SetScript("OnEnter", function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_TOP")
-      GameTooltip:SetText(title .. " " .. (self.number or 0), 1, 1, 1)
-      GameTooltip:AddLine(tipText, 1, 0.82, 0, true)
-      for _, s in ipairs(steps) do
-        if (self.number or 0) < s then GameTooltip:AddLine("Next colour at " .. s .. ".", 0.7, 0.7, 0.7); break end
-      end
-      GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    b.steps = steps
-    return b
-  end
+  -- two plates above the weapon slots: GearScore and Item Level
   local scoreBoxes = {
-    { box = scoreBox("AFUI_GearScoreBox", "GearScore", "Your equipped gear, counted as GearScore Lite does.", CF.SCORE_STEPS),
+    { box = scoreBox("AFUI_GearScoreBox", pd, "GearScore", "Your equipped gear, counted as GearScore Lite does.", CF.SCORE_STEPS),
       key = "charGearScore", value = function() return CF.GearScore() end },
-    { box = scoreBox("AFUI_ItemLevelBox", "Item Level", "The average item level of your equipped gear.", CF.LEVEL_STEPS),
+    { box = scoreBox("AFUI_ItemLevelBox", pd, "Item Level", "The average item level of your equipped gear.", CF.LEVEL_STEPS),
       key = "charItemLevel", value = function() return AFUI.ItemLevel and AFUI.ItemLevel.EquippedAverage() or 0 end },
   }
   CF.ScoreBoxes = scoreBoxes
   function CF.RefreshScores()
-    local shown = {}
-    for _, e in ipairs(scoreBoxes) do
-      local on = not AFUI.QoL or AFUI.QoL.Get(e.key) ~= false
-      if on then
-        local n = math.floor(e.value() + 0.5)
-        local _, c = CF.Tier(n, e.box.steps)
-        e.box.number = n
-        e.box.value:SetText(n); e.box.value:SetTextColor(c[1], c[2], c[3])
-        shown[#shown + 1] = e.box
-      end
-      setShown(e.box, on)
-    end
-    local left = LEFT_W / 2 - (#shown * BOX_W + (#shown - 1) * BOX_GAP) / 2
-    for i, b in ipairs(shown) do
-      b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", cf, "TOPLEFT", left + (i - 1) * (BOX_W + BOX_GAP), -(H - 30 - SLOT - 7))
-    end
+    showScores(scoreBoxes, cf, "TOPLEFT", LEFT_W / 2, -(H - 30 - SLOT - 7))
     -- GearScore Lite writes its own two lines on this window: ours replaces them
     local mine = scoreBoxes[1].box:IsShown() and 0 or 1
     for _, n in ipairs({ "PersonalGearScore", "GearScore2" }) do

@@ -297,7 +297,12 @@ function M.UpdateRows()
       if details and idx <= n then
         local _, _, _, _, money, cod, days, hasItem, wasRead = GetInboxHeaderInfo(idx)
         local ex = g("MailItem" .. i .. "ExpireTime")
-        if ex and ex.SetText then ex:SetText(M.DaysText(days)); ex:SetTextColor(M.DaysColor(days)) end
+        if ex and ex.SetText then -- a Button in the client, which has no SetTextColor: the colour goes in the text
+          local r, gr, b = M.DaysColor(days)
+          ex:SetText(string.format("|cff%02x%02x%02x%s|r", math.floor(r * 255), math.floor(gr * 255), math.floor(b * 255), M.DaysText(days)))
+          local fs = ex.GetFontString and ex:GetFontString()
+          if fs then fs:ClearAllPoints(); fs:SetPoint("RIGHT", ex, "RIGHT", 0, 0) end
+        end
         row.afDays = days
         if (cod or 0) > 0 then row.afMoney:SetText("|cffff4040C.O.D.|r " .. M.Coin(cod))
         elseif (money or 0) > 0 then row.afMoney:SetText(M.Coin(money)) else row.afMoney:SetText("") end

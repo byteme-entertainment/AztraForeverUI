@@ -115,6 +115,13 @@ function M.BuildSend(n)
   })
 end
 M.slots = M.SlotCount()
+-- What a letter holds, in the client's own item buttons: the letter itself, the money, the attachments. One even grid of two rows of nine.
+M.OPEN_SLOTS = {}
+do
+  local list = { "OpenMailLetterButton", "OpenMailMoneyButton" }
+  for i = 1, 16 do list[#list + 1] = "OpenMailAttachmentButton" .. i end
+  for i, n in ipairs(list) do M.OPEN_SLOTS[i] = { n, 14 + ((i - 1) % 9) * 40, 344 + math.floor((i - 1) / 9) * 40, 36, 36 } end
+end
 M.LAYOUT = {
   inbox = cat({
     { "AFUI_MailSummary", 66, 34, 308, 18 },
@@ -125,18 +132,18 @@ M.LAYOUT = {
     { "AFUI_MailSkipCOD", 10, 444, 20, 20 },
   }),
   send = M.BuildSend(M.SlotCount()),
-  open = cat({
-    { "OpenMailSenderLabel", 62, 38, 44, 16 }, { "~OpenMailSender", 112, 36, 150, 18 }, { "OpenMailReportSpamButton", 268, 34, 106, 22 },
-    { "OpenMailSubjectLabel", 62, 62, 48, 16 }, { "OpenMailSubject", 112, 62, 262, 18 },
-    { "plate:AFUI_OpenBodyPlate", 10, 88, 364, 170 }, { "OpenMailScrollFrame", 16, 93, 322, 160 },
-    { "OpenMailAttachmentText", 10, 264, 150, 14 },
-  }, grid("OpenMailAttachmentButton", 16, 8, 10, 282, 41, 37), {
-    { "~OpenMailMoneyButton", 10, 368, 160, 30 }, { "~OpenMailMoney", 200, 368, 174, 30 },
-    { "OpenMailReplyButton", 10, 434, 84, 26 }, { "OpenMailDeleteButton", 98, 434, 84, 26 }, { "AFUI_OpenMailTakeAll", 186, 434, 96, 26 }, { "OpenMailCancelButton", 290, 434, 84, 26 },
+  open = cat({ -- header (who, what), the letter on its plate, what it holds on a second plate, four even buttons
+    { "OpenMailSenderLabel", 62, 38, 56, 16 }, { "AFUI_OpenSender", 122, 38, 140, 16 }, { "OpenMailReportSpamButton", 268, 34, 106, 22 },
+    { "OpenMailSubjectLabel", 62, 62, 56, 16 }, { "OpenMailSubject", 122, 62, 252, 16 },
+    { "plate:AFUI_OpenBodyPlate", 10, 86, 364, 230 }, { "OpenMailScrollFrame", 18, 94, 322, 214 },
+    { "OpenMailAttachmentText", 12, 322, 200, 14 }, { "~OpenMailMoney", 240, 322, 134, 14 },
+    { "plate:AFUI_OpenItemPlate", 10, 340, 364, 86 },
+  }, M.OPEN_SLOTS, {
+    { "OpenMailReplyButton", 10, 434, 88, 26 }, { "OpenMailDeleteButton", 102, 434, 88, 26 }, { "AFUI_OpenMailTakeAll", 194, 434, 88, 26 }, { "OpenMailCancelButton", 286, 434, 88, 26 },
   }),
 }
 -- the invoice of an auction letter takes the body's place (same rectangle, shown instead of the text)
-M.INVOICE = { "OpenMailInvoiceFrame", 16, 93, 342, 160 }
+M.INVOICE = { "OpenMailInvoiceFrame", 18, 94, 342, 214 }
 
 local function place(f, host, r, keepSize)
   f:ClearAllPoints(); f:SetPoint("TOPLEFT", host, "TOPLEFT", r[2], -r[3])
@@ -279,14 +286,72 @@ function M.Apply(page, host)
     for i = 1, M.slots do local b = _G["SendMailAttachment" .. i]; if b and N then N.Slot(b); N.SlotUpdate(b) end end
   elseif page == "open" then
     local N = AFUI.NpcKit
-    for i = 1, 16 do local b = _G["OpenMailAttachmentButton" .. i]; if b and N then N.Slot(b); N.SlotUpdate(b) end end
+    for _, r in ipairs(M.OPEN_SLOTS) do local b = _G[r[1]]; if b and N then N.Slot(b); N.SlotUpdate(b) end end
   end
+end
+
+-- The letter in the interface font: the client's stationery script is hard to read on the dark plate.
+local function readable(t)
+  if not (t and t.SetFont and _G.GameFontHighlight) then return end
+  local font = GameFontHighlight:GetFont()
+  if font and not pcall(t.SetFont, t, font, 13, "") then pcall(t.SetFont, t, "P", font, 13, "") end -- SimpleHTML wants the tag on newer clients
+end
+
+-- The client's scroll frame brings its own track art under our bar: hidden.
+local function openScroll()
+  local sf = _G.OpenMailScrollFrame
+  for _, r in ipairs(sf and sf.GetRegions and { sf:GetRegions() } or {}) do
+    if r.GetObjectType and r:GetObjectType() == "Texture" and not r.afOwn then r:SetAlpha(0) end
+  end
+end
+
+-- The client sizes the scrolled page for its own taller paper: sized to the text instead, so a short letter has no scroll bar.
+local function fitBody()
+  local body, child, sf = _G.OpenMailBodyText, _G.OpenMailScrollChildFrame, _G.OpenMailScrollFrame
+  if not (body and child and sf) then return end
+  local h = (body.GetContentHeight and body:GetContentHeight()) or (body.GetStringHeight and body:GetStringHeight())
+  if not h or h <= 0 then return end -- unknown height: the client's size stays, a long letter must still scroll
+  body:SetHeight(h); child:SetHeight(h + 16)
+  if sf.UpdateScrollChildRect then sf:UpdateScrollChildRect() end
+end
+
+-- The sender is a line of our own: the client's is a frame that lost its size once moved, and the name did not show.
+local function openSender()
+  local s = M.labels.AFUI_OpenSender
+  if not s then
+    s = OpenMailFrame:CreateFontString("AFUI_OpenSender", "OVERLAY", "GameFontHighlight")
+    s.afOwn = true; s:SetJustifyH("LEFT")
+    if s.SetWordWrap then s:SetWordWrap(false) end
+    M.labels.AFUI_OpenSender = s
+  end
+  local id = _G.InboxFrame and InboxFrame.openMailID
+  local who = id and _G.GetInboxHeaderInfo and select(3, GetInboxHeaderInfo(id))
+  s:SetText(who or _G.UNKNOWN or "Unknown")
+  if _G.OpenMailSender and OpenMailSender.SetAlpha then OpenMailSender:SetAlpha(0) end
 end
 
 -- The attachment grids come back to the client's own positions with every update of the letter: ours again.
 function M.ApplyOpen()
   if not _G.OpenMailFrame then return end
+  openSender()
   M.Apply("open", OpenMailFrame)
+  readable(_G.OpenMailBodyText); openScroll(); fitBody()
+  for _, n in ipairs({ "OpenMailSenderLabel", "OpenMailSubjectLabel", "OpenMailAttachmentText" }) do
+    local t = _G[n]; if t and t.SetFontObject and _G.GameFontNormalSmall then t:SetFontObject(GameFontNormalSmall); t:SetJustifyH("LEFT") end
+  end
+  local subject = _G.OpenMailSubject
+  if subject and subject.SetFontObject and _G.GameFontHighlight then
+    subject:SetFontObject(GameFontHighlight); subject:SetJustifyH("LEFT")
+    if subject.SetWordWrap then subject:SetWordWrap(false) end
+  end
+  -- only the buttons the client shows take a place; with none, the plate goes too
+  local k = 0
+  for _, r in ipairs(M.OPEN_SLOTS) do
+    local b = _G[r[1]]
+    if b and b:IsShown() then k = k + 1; place(b, OpenMailFrame, M.OPEN_SLOTS[k]) end
+  end
+  local items = _G.AFUI_OpenItemPlate
+  if items then if k > 0 then items:Show() else items:Hide() end end
   local inv = _G[M.INVOICE[1]]
   if inv then place(inv, OpenMailFrame, M.INVOICE) end
   local t = _G.OpenMailAttachmentText -- "Attachments: 5/16" (shown ones / ATTACHMENTS_MAX_RECEIVE); the client rewrites the text on every update, ours goes back on after it
@@ -496,7 +561,7 @@ local function skinSend()
   local scroll = _G.SendMailScrollFrame
   if scroll then
     if _G.SendMailScrollChildFrame then SendMailScrollChildFrame:SetWidth(322) end
-    if _G.SendMailBodyEditBox then SendMailBodyEditBox:SetWidth(316); lightInk(SendMailBodyEditBox) end
+    if _G.SendMailBodyEditBox then SendMailBodyEditBox:SetWidth(316); lightInk(SendMailBodyEditBox); readable(SendMailBodyEditBox) end
   end
   for _, n in ipairs({ "SendMailSendMoneyButton", "SendMailCODButton" }) do -- the radio dots are the client's, its labels read on the dark plate
     local t = _G[n .. "Text"]; if t and t.SetFontObject then t:SetFontObject(GameFontHighlightSmall) end
@@ -528,6 +593,7 @@ local function skinOpen()
   lightInk(_G.OpenMailBodyText)
   if _G.OpenMailScrollChildFrame then OpenMailScrollChildFrame:SetWidth(322) end
   if _G.OpenMailBodyText and OpenMailBodyText.SetWidth then OpenMailBodyText:SetWidth(310) end
+  readable(_G.OpenMailBodyText)
   if type(_G.OpenMailFrame_UpdateButtonPositions) == "function" then hooksecurefunc("OpenMailFrame_UpdateButtonPositions", M.ApplyOpen) end
   if type(_G.OpenMail_Update) == "function" then hooksecurefunc("OpenMail_Update", M.ApplyOpen) end
   open:HookScript("OnShow", function() M.ApplyOpen(); M.Sweep("open") end)

@@ -330,6 +330,23 @@ function AFUI.MapClampView(scroll)
     if math.abs(c - v) > 1e-7 then scroll:SetNormalizedVerticalScroll(c); if scroll.currentScrollY then scroll.currentScrollY = c end end
   end
 end
+-- "Follow player": while the map is zoomed in the view stays on the player's arrow (stopping at the map's edges). Hands off while the player drags.
+-- px, py are the player's position on the shown map, nil when they are not on it.
+function AFUI.MapFollow(scroll, px, py)
+  if not (px and py) or (px == 0 and py == 0) or type(scroll.SetPanTarget) ~= "function" then return false end
+  if type(scroll.IsAtMinZoom) == "function" and scroll:IsAtMinZoom() then return false end
+  if IsMouseButtonDown and IsMouseButtonDown("LeftButton") then return false end
+  local scale = scroll.targetScale or (scroll.GetCanvasScale and scroll:GetCanvasScale())
+  if scale and type(scroll.CalculateScrollExtentsAtScale) == "function" then
+    local x0, x1, y0, y1 = scroll:CalculateScrollExtentsAtScale(scale)
+    if y1 then
+      px = x0 <= x1 and math.max(x0, math.min(x1, px)) or 0.5
+      py = y0 <= y1 and math.max(y0, math.min(y1, py)) or 0.5
+    end
+  end
+  scroll:SetPanTarget(px, py)
+  return true
+end
 -- The audit's check: the canvas must cover the clip area (a canvas smaller than the clip at minimum zoom is the client's letterbox, not a fault).
 function AFUI.MapCoverProblem(scroll)
   if not (scroll and scroll.Child and scroll.GetHorizontalScroll and scroll.GetCanvasScale) then return end
@@ -758,6 +775,7 @@ local function setup()
   if type(moved) ~= "table" or type(moved.x) ~= "number" or type(moved.y) ~= "number" then moved = { x = 0, y = 0 } end -- the window as the player dragged it (UI px, windowed only)
   local T, Il, Ir, Ib = TITLE, INSET_L, INSET_R, INSET_B -- the window's margins around the canvas: Forever's frame windowed, none when maximized
   local locate -- the "your location" button (2.5.3 canvas)
+  local follow
   local place -- puts the corner widgets of the mode (set below, needs G)
   local function isMax() return AztraForeverUICharDB ~= nil and AztraForeverUICharDB.worldMapMaximized == true end
 
@@ -914,6 +932,7 @@ local function setup()
     you:ClearAllPoints(); you:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", isMax() and 10 or Il + 64, Ib + 3)
     cursorTxt:ClearAllPoints(); cursorTxt:SetPoint("BOTTOMLEFT", you, "TOPLEFT", 0, 2)
     if locate then locate:ClearAllPoints(); locate:SetPoint("TOPLEFT", win, "TOPLEFT", Il + 3, -(TITLE + 2)) end
+    if follow then follow:ClearAllPoints(); follow:SetPoint("TOPRIGHT", win, "TOPRIGHT", -(AFUI.WorldMapCanvasRightInset() + 4), -(TITLE + 3)) end
   end
   table.insert(AFUI.WorldMapPanelHooks, function(on)
     AFUI.SetButtonAtlas(toggle, on and { "questcollapse-hide-down", "questcollapse-hide-up", "questcollapse-hide-up" } or { "questcollapse-show-down", "questcollapse-show-up", "questcollapse-show-up" }, 0.4)
@@ -965,6 +984,26 @@ local function setup()
     end)
     locate:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Show your location", 1, 1, 1); GameTooltip:Show() end)
     locate:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- the map's top right corner, level with the locator: a tick and its text on a dark plate
+    follow = CreateFrame("Frame", "AFUI_WorldMapFollow", plateHost)
+    follow:SetHeight(24)
+    local back = follow:CreateTexture(nil, "BACKGROUND"); back:SetAllPoints(follow); AFUI.SetColor(back, 0, 0, 0, 0.6)
+    local tick = CreateFrame("CheckButton", "AFUI_WorldMapFollowCheck", follow, "UICheckButtonTemplate")
+    if AFUI.WinKit and AFUI.WinKit.check then AFUI.WinKit.check(tick) end
+    tick:SetWidth(20); tick:SetHeight(20); tick:SetPoint("LEFT", follow, "LEFT", 4, 0)
+    local label = follow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    label:SetPoint("LEFT", tick, "RIGHT", 4, 0); label:SetText("Follow player")
+    local textW = label.GetStringWidth and label:GetStringWidth() or 0
+    if textW < 20 then textW = 76 end
+    follow:SetWidth(textW + 36)
+    tick:SetHitRectInsets(0, -(textW + 8), 0, 0) -- the text ticks it too
+    tick:SetChecked(AFUI.GetSetting("mapFollow", false))
+    tick:SetScript("OnClick", function(self) AFUI.SetSetting("mapFollow", self:GetChecked() and true or false) end)
+    tick:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT"); GameTooltip:SetText("Follow player", 1, 1, 1)
+      GameTooltip:AddLine("While the map is zoomed in, it moves with you so your arrow stays in view.", 1, 0.82, 0, true); GameTooltip:Show()
+    end)
+    tick:SetScript("OnLeave", function() GameTooltip:Hide() end)
     place()
     if AFUI.MapQuestPins then AFUI.MapQuestPins.Setup(wm, scroll) end -- the tracked quests' points on the canvas (MapQuestPins.lua)
     if AFUI.MapCityLinks then AFUI.MapCityLinks.Setup() end -- clickable cities the client leaves dead (MapCityLinks.lua)
@@ -990,7 +1029,10 @@ local function setup()
       if left and top and s and MouseIsOver(canvas) then cx, cy = (mx / s - left) / canvas:GetWidth(), (top - my / s) / canvas:GetHeight() end
     end
     if canvasWide and G and not G.maxd and not AFUI.WorldMapPanelOpen() and AFUI.MapCoverLevels(scroll, true) then AFUI.MapResetView(scroll) end -- widened canvas: levels measured on a stale clip
-    if scroll and not WorldMapDetailFrame then AFUI.MapEnsureZoomLevels(scroll) end
+    if scroll and not WorldMapDetailFrame then
+      AFUI.MapEnsureZoomLevels(scroll)
+      if follow and AFUI.GetSetting("mapFollow", false) then AFUI.MapFollow(scroll, px, py) end
+    end
     you:SetText(AFUI.PlayerCoordsText(px, py))
     if cx and cy and cx >= 0 and cx <= 1 and cy >= 0 and cy <= 1 and MouseIsOver and MouseIsOver(canvas) then
       cursorTxt:SetText("Cursor: " .. string.format("%.1f, %.1f", cx * 100, cy * 100)); cursorTxt:Show()
