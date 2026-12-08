@@ -86,7 +86,7 @@ end
 local function auraButton(parent)
   local b = CreateFrame("Frame", nil, parent)
   b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(b)
-  b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate"); b.cd:SetAllPoints(b)
+  b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate"); b.cd:SetAllPoints(b); AFUI.QuietCooldown(b.cd)
   b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall"); b.count:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
   b.time = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall"); b.time:SetPoint("TOP", b, "TOP", 0, -1)
   b.border = b:CreateTexture(nil, "OVERLAY"); b.border:SetAllPoints(b)
@@ -196,7 +196,7 @@ end
 function CP.BuildPlate(name, parent, cfg, unit, mini)
   local f = CreateFrame("Button", name, parent, "SecureUnitButtonTemplate")
   f.cfg, f.realUnit, f.unit, f.mini = cfg, unit, unit, mini
-  f:SetAttribute("unit", unit); f:SetAttribute("type1", "target"); f:SetAttribute("type2", "menu")
+  f:SetAttribute("unit", unit); f:SetAttribute("type1", "target"); f:SetAttribute("type2", AFUI.IS_243 and "menu" or "togglemenu")
   f:RegisterForClicks("AnyUp")
   f:SetFrameStrata("LOW")
   -- the plate: the chat window's dark translucent background, over the whole frame

@@ -37,8 +37,8 @@ else
 end
 
 local P = "ui-hud-unitframe-"
-local KEYS = { "player", "target", "targettarget", "pet", "party1", "party2", "party3", "party4" }
-local BLIZZARD = { "PlayerFrame", "TargetFrame", "TargetofTargetFrame", "PetFrame", "ComboFrame",
+local KEYS = { "player", "target", "focus", "targettarget", "pet", "party1", "party2", "party3", "party4" }
+local BLIZZARD = { "PlayerFrame", "TargetFrame", "FocusFrame", "TargetofTargetFrame", "PetFrame", "ComboFrame",
   "PartyMemberFrame1", "PartyMemberFrame2", "PartyMemberFrame3", "PartyMemberFrame4" }
 local DROPDOWN = { player = "PlayerFrameDropDown", target = "TargetFrameDropDown", pet = "PetFrameDropDown" }
 local POWER = { [0] = "mana", "rage", "focus", "energy" } -- PowerBarColor atlasElementName (powerbarcolorutil.lua:18-21)
@@ -84,6 +84,8 @@ local LAYOUT = {
     zeroText = "", dead = { 81.5, -26 }, disc = { 25.5, -24.5, 40 }, -- the offline plug: 40 px on the portrait
     leader = { 42, 10 }, pvp = { "CENTER", "TOPLEFT", 24, -68, 0.6, party = true, w = 44 }, smallAuras = { 48, -43 }, tint = true },
 }
+LAYOUT.focus = LAYOUT.target
+local function large(key) return key == "target" or key == "focus" end
 -- Elite/rare/boss art around the target portrait: atlas, TOPRIGHT offset (UF/camelot/targetframeutils.lua:9-19).
 -- Forever has no portrait-off target frame, so with the portrait off the same dragon sprite is cut in three (head / body / tail, `cut` =
 -- the sprite rows where the head ends and the tail starts; `inner` = the column where the body's inner edge runs, measured from the
@@ -336,8 +338,8 @@ local function totShown() -- UF/mainline/targetframe.lua:907-931
   return UnitExists("targettarget") and not UnitIsUnit("player", "target") and UnitHealth("target") > 0
 end
 
-local function placeTargetCastBar()
-  local cb = AFUI.CastBars and AFUI.CastBars.target
+local function placeCastBar(key)
+  local cb = AFUI.CastBars and AFUI.CastBars[key]
   if cb then cb.place() end
 end
 
@@ -350,6 +352,7 @@ local function newAura(parent, unit, filter, countX)
   b.count:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", countX, 0)
   b.cd = CreateFrame("Cooldown", nil, b); b.cd:SetPoint("CENTER", b, "CENTER", 0, -1)
   if b.cd.SetReverse then b.cd:SetReverse(true) end
+  AFUI.QuietCooldown(b.cd)
   b.border = b:CreateTexture(nil, "OVERLAY")
   if filter == "HARMFUL" then
     b.border:SetTexture("Interface\\Buttons\\UI-Debuff-Overlays")
@@ -404,13 +407,13 @@ local function build(key)
   local name = "AFUI_" .. key:sub(1, 1):upper() .. key:sub(2) .. "Frame"
   local f = CreateFrame("Button", name, UIParent, "SecureUnitButtonTemplate")
   u.frame = f
-  f:SetAttribute("unit", unit); f:SetAttribute("type1", "target"); f:SetAttribute("type2", "menu")
+  f:SetAttribute("unit", unit); f:SetAttribute("type1", "target"); f:SetAttribute("type2", AFUI.IS_243 and "menu" or "togglemenu") -- togglemenu keeps Set Focus and friends unblocked
   f:RegisterForClicks("AnyUp")
   f:SetFrameStrata("LOW")
   local dd = DROPDOWN[key] or (key:match("^party%d$") and "PartyMemberFrame" .. key:sub(6) .. "DropDown")
   f.menu = function()
     local menu = dd and _G[dd]
-    if menu then ToggleDropDownMenu(1, nil, menu, name, key == "player" and 106 or key == "target" and 120 or 47, 15) end
+    if menu then ToggleDropDownMenu(1, nil, menu, name, key == "player" and 106 or large(key) and 120 or 47, 15) end
   end
 
   -- Forever's layering without draw sublevels: art, name strip, glows on the button; the bars (StatusBar child frames
@@ -420,7 +423,7 @@ local function build(key)
   u.art = f:CreateTexture(nil, "BORDER")
   u.cap = f:CreateTexture(nil, "BORDER") -- the closed end of the frame with the portrait off
   if L.rep then u.rep = f:CreateTexture(nil, "ARTWORK") end
-  if key == "target" then
+  if large(key) then
     u.boss = f:CreateTexture(nil, "ARTWORK")
     u.bossRect = { f:CreateTexture(nil, "ARTWORK"), f:CreateTexture(nil, "ARTWORK"), f:CreateTexture(nil, "ARTWORK") } -- head, body, tail
   end
@@ -515,7 +518,7 @@ local function build(key)
     g.label = g:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     g.label:SetAlpha(0.7); g.label:SetPoint("LEFT", g, "LEFT", 20, 2)
     u.group = g
-  elseif key == "target" then
+  elseif large(key) then
     u.skull = top:CreateTexture(nil, "OVERLAY")
     AFUI.SetAtlas(u.skull, c60(P .. "target-highleveltarget_icon"), true); u.skull:Hide()
     u.raid = top:CreateTexture(nil, "OVERLAY")
@@ -540,7 +543,7 @@ local function build(key)
       p.icon = layer("uf-roguecp-icon-red", "ARTWORK")
       c[i] = p
     end
-    u.combo = c
+    if key == "target" then u.combo = c end -- the focus gets none (the frames above stay hidden)
   elseif key == "pet" then
     u.happiness = top:CreateTexture(nil, "OVERLAY") -- TBC's PetFrameHappiness (not in Forever's files)
     u.happiness:SetTexture("Interface\\PetPaperDollFrame\\UI-PetHappiness")
@@ -567,13 +570,13 @@ local function build(key)
 
   function u.UpdateTint()
     local r, g, b = 1, 1, 1
-    if key == "target" and not UnitPlayerControlled(unit) and V.tapDenied(unit) then r, g, b = 0.5, 0.5, 0.5 end
+    if large(key) and not UnitPlayerControlled(unit) and V.tapDenied(unit) then r, g, b = 0.5, 0.5, 0.5 end
     if L.tint and UnitIsPlayer(unit) then
       local pct = AFUI.Fraction(UnitHealth(unit), UnitHealthMax(unit))
       if UnitIsDead(unit) then r, g, b = 0.35, 0.35, 0.35
       elseif UnitIsGhost(unit) then r, g, b = 0.2, 0.2, 0.75
       elseif pct > 0 and pct <= 0.2 then r, g, b = 1, 0, 0 end
-      u.low = key == "target" and pct > 0 and pct <= 0.2 or nil -- target portrait pulses (targetframe.lua:598-620)
+      u.low = large(key) and pct > 0 and pct <= 0.2 or nil -- target portrait pulses (targetframe.lua:598-620)
     else u.low = nil end
     u.portrait:SetVertexColor(r, g, b)
     if u.rep then
@@ -641,7 +644,7 @@ local function build(key)
     local g = u.geo
     local from, to
     if g.off then from = g.art[2] + g.crop[1]; to = from + g.crop[2] end
-    local class = key == "target" and (u.preview and "elite" or bossClass(unit)) -- the Edit Mode preview shows the elite dragon
+    local class = large(key) and (u.preview and "elite" or bossClass(unit)) -- the Edit Mode preview shows the elite dragon
     local rare = (class == "rare" or class == "rareelite") and not g.off
     local a = rare and { L.rare[1], L.rare[2], L.rare[3] } or g.art
     u.rareBars = rare and L.rare or nil -- the rare frame has taller bar windows
@@ -671,7 +674,7 @@ local function build(key)
     if not u.flash then return end
     local r, g, b
     if UnitExists(unit) and not UnitIsDead(unit) then
-      if key == "target" then r, g, b = V.threat("player", unit) else r, g, b = V.threat(unit) end
+      if large(key) then r, g, b = V.threat("player", unit) else r, g, b = V.threat(unit) end
     end
     if r then u.flash:SetVertexColor(r, g, b); u.flash:Show() else u.flash:Hide() end
   end
@@ -802,7 +805,7 @@ local function build(key)
     end
     u.auraRows = lines
     u.auras:SetHeight(math.max(1, lineH - y))
-    placeTargetCastBar()
+    placeCastBar(key)
   end
 
   -- Party/pet: up to 4 debuffs, 15 px, 2 apart; party status glow takes the first one's colour (shared/partymemberframe.lua).
@@ -969,6 +972,7 @@ end
 local PLACE = {
   player = { "TOPLEFT", "UIParent", "TOPLEFT", 20, -20 },
   target = { "TOPLEFT", "UIParent", "TOPLEFT", 260, -20 },
+  focus = { "TOPLEFT", "UIParent", "TOPLEFT", 260, -180 },
   targettarget = { "TOPRIGHT", "AFUI_TargetFrame", "BOTTOMRIGHT", 12, 10 }, -- UF/mainline/targetframe.xml:397-405
   pet = { "TOP", "AFUI_PlayerFrame", "BOTTOM", 30, 25 }, -- PlayerBottomManagedFrameContainer (playerframe.xml:477-484)
   party1 = { "TOPLEFT", "UIParent", "TOPLEFT", 20, -150 },
@@ -1156,10 +1160,11 @@ function AFUI.SetupUnitFrames()
   AFUI.On("PLAYER_TARGET_CHANGED", function()
     AFUI.Units.target.Update(); totUpdate(); settlePending()
   end)
+  AFUI.On("PLAYER_FOCUS_CHANGED", function() AFUI.Units.focus.Update(); settlePending() end)
   AFUI.On(AFUI.COMBO_EVENT, function(_, unit)
     if unit == nil or unit == "player" then AFUI.Units.target.UpdateCombo() end
   end)
-  AFUI.On("RAID_TARGET_UPDATE", function() AFUI.Units.target.UpdateIcons() end)
+  AFUI.On("RAID_TARGET_UPDATE", function() AFUI.Units.target.UpdateIcons(); AFUI.Units.focus.UpdateIcons() end)
   AFUI.On("PARTY_LEADER_CHANGED", function() each(function(u) u.UpdateIcons() end) end)
   for _, e in ipairs(AFUI.GROUP_EVENTS) do
     AFUI.On(e, function()

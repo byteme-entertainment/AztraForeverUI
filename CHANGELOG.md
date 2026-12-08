@@ -1,6 +1,18 @@
 # Changelog
 
-## 0.99.6 Beta (latest)
+## 0.99.7 Beta (latest)
+
+- **Focus frame in the Forever style**, with its own cast bar. Move it in Edit Mode.
+- **Repair automatically** at vendors that repair, with your own gold. Off until you tick it in `/afui` > Tooltips & Bags. Hold Shift to skip it once.
+- **Inspecting a player:** fixed GearScore and Item Level staying on "...". The number can start low and rise while their items load.
+- **Character window:** the rotate buttons now turn the model. Click for a step, hold to keep turning.
+- **Buffs and debuffs:** no more overlapping timer text on the small icons of the target, focus, party, pet and nameplates.
+- **Combat:** fixes for errors and blocked actions when windows were opened or closed during a fight.
+- **Bags:** the search box is narrower and centred.
+- **Import layout** window is no longer see-through, and the GearScore and Item Level tooltips are shorter.
+- Fixed some wrong values in the vendor window, the mailbox (beta) and the quest pins on the map.
+
+## 0.99.6 Beta
 
 - **GearScore and Item Level when you inspect a player**, in two boxes above their weapon slots. They read "..." until the items have loaded, and follow the same two switches in Settings as yours.
 - **Follow player on the world map (2.5.3).** Tick it in the map's top right corner and a zoomed map moves with you, so your arrow stays in view. Off until you tick it.

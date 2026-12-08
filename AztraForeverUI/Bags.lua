@@ -729,7 +729,7 @@ end
 
 function IL.EquippedAverage(unit)
   if not _G.GetInventoryItemLink then return 0 end
-  return IL.Average(function(id) local ilvl, _, loc = IL.Info(GetInventoryItemLink(unit or "player", id)); return ilvl, loc end)
+  return IL.Average(function(id) local ilvl, _, loc = IL.Info(AFUI.WornItem(unit or "player", id)); return ilvl, loc end)
 end
 
 ---------------------------------------------------------------- upgrade arrow: gear that beats what is worn in its slot (item level), if the character can use it
@@ -1497,8 +1497,8 @@ local function layout(key)
     Bags.UpdateResults()
   end
   if kind == "combined" then -- no portrait and the sort button sits in the footer: the box spans the window
-    win.search:SetWidth(w - 18 - 12); win.search:ClearAllPoints()
-    win.search:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -33)
+    win.search:SetWidth(math.min(220, w - 30)); win.search:ClearAllPoints()
+    win.search:SetPoint("TOP", win, "TOP", 0, -33)
   end
   setShown(win.sort, kind == "backpack" or kind == "combined"); setShown(win.currency, kind == "backpack")
   win.sort:ClearAllPoints()

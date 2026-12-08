@@ -465,7 +465,8 @@ function M.Labels(send)
       if not found then -- no text match: the FontString anchored to the control it labels (and not another label's text)
         local box = _G[l[4]]
         for _, r in ipairs(cands) do
-          local _, rel = r.GetPoint and r:GetPoint(1)
+          local _, rel
+          if r.GetPoint then _, rel = r:GetPoint(1) end
           local t = norm(r.GetText and r:GetText())
           if not r.afLabel and box and rel == box and t ~= "" and not (wanted(M.LABELS[1])[t] or wanted(M.LABELS[2])[t] or wanted(M.LABELS[3])[t]) then found = r; break end
         end

@@ -47,11 +47,13 @@ function M.Validate()
   list[#list + 1] = { "MerchantBuyBackItem", "MerchantBuyBackItemName", "MerchantBuyBackItemMoneyFrame", 42, 10 }
   for _, e in ipairs(list) do
     local item = _G[e[1]]
-    local il, it, ir, ib = (item and item:IsShown()) and box(item)
+    local il, it, ir, ib
+    if item and item:IsShown() then il, it, ir, ib = box(item) end -- "a and box()" would keep only the first value
     if il then
       for k = 2, 3 do
         local o = _G[e[k]]
-        local l, t, r, b = o and o:IsShown() and box(o)
+        local l, t, r, b
+        if o and o:IsShown() then l, t, r, b = box(o) end
         if l and (l < il - 4 or r > ir + 4 or t > it + 4 or b < ib - 4 or l < wl or r > wr or t > wt or b < wb) then
           M.problems[e[k]] = "outside its plate"
           if not M.logged and AFUI.Print then M.logged = true; AFUI.Print("|cffff5555Merchant skin|r: '" .. e[k] .. "' was outside its item; moved back onto it") end

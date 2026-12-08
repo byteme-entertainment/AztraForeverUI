@@ -258,6 +258,7 @@ local function modern()
     -- the middle, bottom of the art 274 above the screen bottom. Target mirrors it on the right.
     player = unit(A("BOTTOMRIGHT", "BOTTOM", -82, 263)),
     target = unit(A("BOTTOMLEFT", "BOTTOM", 82, 263)),
+    focus_frame = unit(A("BOTTOMLEFT", "BOTTOM", 330, 330)), -- right of the target, a little higher
     -- Target of target: TOPRIGHT at the target frame's BOTTOMRIGHT +12,+10 (unitframe mainline/targetframe.xml:397-405).
     targettarget = unit(A("TOPRIGHT", "BOTTOM", 326, 273)),
     -- Pet frame: Mat's sits above the player frame, left of its middle (its portrait box at x -220, 361 up).
@@ -274,6 +275,7 @@ AFUI.PRESETS = {
     player = unit(A("TOPLEFT", "TOPLEFT", 4, -4)),
     -- Classic :1063-1075 Target TOPLEFT/UIParent TOPLEFT 250,-4.
     target = unit(A("TOPLEFT", "TOPLEFT", 250, -4)),
+    focus_frame = unit(A("TOPLEFT", "TOPLEFT", 250, -180)), -- under the target and its target
     -- Target of target: TOPRIGHT at the target frame's BOTTOMRIGHT +12,+10: target right edge 250 + 232 = 482,
     -- bottom 4 + 100 = 104 down -> (494, -94).
     targettarget = unit(A("TOPRIGHT", "TOPLEFT", 494, -94)),

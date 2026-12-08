@@ -283,6 +283,8 @@ def { category = "tooltips", key = "sellJunkButton", label = "Sell Junk button a
   tooltip = "Adds a button to the vendor window that sells every grey item in your bags at once." }
 def { category = "tooltips", key = "autoSellJunk", label = "Sell junk automatically", default = false,
   tooltip = "Sells the grey items in your bags as soon as you open a vendor window. Off by default: it cannot be undone except by buying the items back." }
+def { category = "tooltips", key = "autoRepair", label = "Repair automatically", default = false,
+  tooltip = "Repairs all your gear with your own gold when you open a vendor that can repair. Hold Shift while opening the window to skip it once." }
 def { category = "tooltips", key = "bagNewGlow", label = "Glow on new items", default = true,
   tooltip = "Marks an item you just picked up with a glow in the bags until you move the mouse over it." }
 
@@ -410,7 +412,7 @@ def { category = "about", type = "text", id = "aboutCmds", lines = 2,
 def { category = "about", type = "text", id = "aboutThanks", lines = 2,
   text = "|cffffd100Thank you for using and supporting Aztra's Forever UI.|r Made with love by Aztra." }
 def { category = "about", type = "text", id = "aboutCrusader", lines = 2,
-  text = "|cffffd100Version 0.99.6 Beta.|r This addon was specifically designed for |cff66ccffCrusader-Storm|r. Please report anything odd you find while testing." }
+  text = "|cffffd100Version 0.99.7 Beta.|r This addon was specifically designed for |cff66ccffCrusader-Storm|r. Please report anything odd you find while testing." }
 -- WoW cannot open a browser: a link button shows the url in a small box, Ctrl+C copies it.
 S.LINKS = {} -- add { id, label, url } entries here; each one becomes a button on the About page
 S.LINK_HINT = "Press Ctrl+C to copy, then paste in your browser"

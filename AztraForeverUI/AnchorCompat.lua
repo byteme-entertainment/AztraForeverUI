@@ -21,7 +21,7 @@
 --   <Unit>HealthBar / <Unit>ManaBar (all of the above)              -> the bar windows inside our frame        track
 --   PlayerPortrait TargetFramePortrait PetPortrait PartyMemberNPortrait ToT portrait -> our portrait ring     track (region)
 --   PartyMemberFrameNPetFrame (+ HealthBar)                         -> a strip under our party portrait        track (no counterpart: parked)
---   FocusFrame                                                      -> none (the client's own)                 native
+--   FocusFrame                                                      -> AFUI_FocusFrame                         track
 --   CastingBarFrame                                                 -> AFUI_CastBar_player                     ghost
 --   TargetFrameSpellBar                                             -> AFUI_CastBar_target                     track
 --   BuffFrame, TemporaryEnchantFrame, ConsolidatedBuffs             -> AFUI_Buffs                              track
@@ -93,6 +93,7 @@ local function partyPet(i) return function() local u = AFUI.Units and AFUI.Units
 local UNITS = {
   { key = "player", frame = { "PlayerFrame" }, hp = { "PlayerFrameHealthBar" }, mp = { "PlayerFrameManaBar" }, portrait = { "PlayerPortrait" } },
   { key = "target", frame = { "TargetFrame" }, hp = { "TargetFrameHealthBar" }, mp = { "TargetFrameManaBar" }, portrait = { "TargetFramePortrait" } },
+  { key = "focus", frame = { "FocusFrame" }, hp = { "FocusFrameHealthBar" }, mp = { "FocusFrameManaBar" }, portrait = { "FocusFramePortrait" } },
   { key = "targettarget", frame = { "TargetFrameToT", "TargetofTargetFrame" }, hp = { "TargetFrameToTHealthBar", "TargetofTargetHealthBar" },
     mp = { "TargetFrameToTManaBar", "TargetofTargetManaBar" }, portrait = { "TargetFrameToTPortrait", "TargetofTargetPortrait" } },
   { key = "pet", frame = { "PetFrame" }, hp = { "PetFrameHealthBar" }, mp = { "PetFrameManaBar" }, portrait = { "PetPortrait" } },
@@ -114,7 +115,6 @@ for _, d in ipairs(UNITS) do
     add("track", "PartyMemberFrameNPetFrame", tag, pn .. "PetFrameHealthBar", partyPet(d.party))
   end
 end
-add("native", "FocusFrame", "native", "FocusFrame")
 
 ---------------------------------------------------------------- cast bars, buffs
 add("ghost", "CastingBarFrame", "cast", "CastingBarFrame", G("AFUI_CastBar_player"))
@@ -502,7 +502,7 @@ AFUI.Slash.Register("anchors", function(rest)
 end, "where the client's frames lie against ours (for addons that anchor to them)", "/afui anchors [all]")
 
 ---------------------------------------------------------------- events
-local UNIT_TAGS = { "player", "target", "targettarget", "pet", "party" }
+local UNIT_TAGS = { "player", "target", "focus", "targettarget", "pet", "party" }
 local function on(event, tags) AFUI.On(event, function() AC.Refresh(tags) end) end
 on("PLAYER_ENTERING_WORLD"); on("UI_SCALE_CHANGED"); on("DISPLAY_SIZE_CHANGED")
 on("PLAYER_TARGET_CHANGED", { "target", "targettarget" }); on("UNIT_CLASSIFICATION_CHANGED", { "target" }); on("PLAYER_FOCUS_CHANGED", UNIT_TAGS)

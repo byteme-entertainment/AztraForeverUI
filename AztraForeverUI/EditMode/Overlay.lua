@@ -326,7 +326,7 @@ function EM.IsOpen() return open end
 
 -- Forever shows the player's own data in the frames that have no unit of their own (editmodemanager.lua:2006-2063).
 -- The frames Forever shows with the player's data are the ones whose checkbox is ticked.
-local PREVIEW_UNITS = { targetfocus = { "target", "targettarget" }, petframe = { "pet" }, party = { "party1", "party2", "party3", "party4" } }
+local PREVIEW_UNITS = { targetfocus = { "target", "focus", "targettarget" }, petframe = { "pet" }, party = { "party1", "party2", "party3", "party4" } }
 local function previews(on)
   if AFUI.Units and AFUI.Units.SetPreview then
     local set = {}

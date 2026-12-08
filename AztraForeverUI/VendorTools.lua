@@ -100,6 +100,19 @@ function V.Start(auto)
 end
 function V.Running() return run ~= nil end
 
+---------------------------------------------------------------- auto repair
+-- Your own gold only, never the guild bank. Holding Shift while the vendor opens skips it.
+function V.Repair()
+  if not (on("autoRepair") and _G.CanMerchantRepair and CanMerchantRepair()) then return false end
+  if _G.IsShiftKeyDown and IsShiftKeyDown() then return false end
+  local cost, needed = GetRepairAllCost()
+  if not needed or (cost or 0) <= 0 then return false end
+  if cost > GetMoney() then AFUI.Print("Not enough money to repair: it costs " .. V.Coins(cost)); return false end
+  RepairAllItems()
+  AFUI.Print("Repaired everything for " .. V.Coins(cost))
+  return true
+end
+
 ---------------------------------------------------------------- the button
 V.SIZE = 28 -- Forever's red button (WinKit.button, the 28 u height)
 V.ANCHOR = { "TOPRIGHT", "MerchantFrame", "TOPRIGHT", -72, -27 } -- left of the client's close button, under the title strip
@@ -154,6 +167,7 @@ function V.Setup()
 end
 
 AFUI.On("MERCHANT_SHOW", function()
+  V.Repair() -- its own switch: works with the Sell Junk module off
   if not AFUI.ModuleEnabled("vendortools") then return end -- Sell Junk switched off (Settings > Windows): no button, no automatic selling
   V.open = true
   V.Update()

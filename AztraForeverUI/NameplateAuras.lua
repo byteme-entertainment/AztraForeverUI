@@ -55,7 +55,7 @@ local function newIcon(row)
   b:SetWidth(SIZE); b:SetHeight(SIZE)
   b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(b)
   b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  b.cd = CreateFrame("Cooldown", nil, b); b.cd:SetAllPoints(b)
+  b.cd = CreateFrame("Cooldown", nil, b); b.cd:SetAllPoints(b); AFUI.QuietCooldown(b.cd)
   if b.cd.SetReverse then b.cd:SetReverse(true) end
   b.cd:EnableMouse(false)
   b.border = b:CreateTexture(nil, "OVERLAY")

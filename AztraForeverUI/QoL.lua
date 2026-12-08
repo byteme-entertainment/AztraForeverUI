@@ -7,7 +7,7 @@ AFUI.QoL = Q
 
 Q.DEFAULTS = {
   bagItemLevel = true, charItemLevel = true, charGearScore = true, tooltipSellPrice = true,
-  sellJunkButton = true, autoSellJunk = false, bagNewGlow = true, bagKeyring = true,
+  sellJunkButton = true, autoSellJunk = false, autoRepair = false, bagNewGlow = true, bagKeyring = true,
   barGlow = true,
   bagQuestMarker = true, bagUpgradeArrow = true, bagAutoOpen = true, bagGroupCategory = false, bagDontSell = true,
   bagGrayJunk = true, bagRedUnusable = true, bankCombine = true,

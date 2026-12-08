@@ -497,14 +497,15 @@ end
 local UNIT_DEFAULTS = { buffsOnTop = false, iconScale = 1, maxRows = 6, onlyMyDebuffs = false, hideBuffs = false, hideDebuffs = false, hidden = false }
 local function unitSchema(unitKey)
   local s = { PORTRAIT[1] }
-  if unitKey == "target" then
+  local large = unitKey == "target" or unitKey == "focus"
+  if large then
     s[#s + 1] = { id = "buffsOnTop", type = "checkbox", label = "Buffs On Top" }
     s[#s + 1] = { id = "iconScale", type = "slider", label = "Icon Size", min = 0.5, max = 1.5, step = 0.05, percent = true }
     s[#s + 1] = { id = "maxRows", type = "slider", label = "Max Rows", min = 1, max = 6, step = 1 }
     s[#s + 1] = { id = "onlyMyDebuffs", type = "checkbox", label = "Only My Debuffs" }
     s[#s + 1] = { id = "hideBuffs", type = "checkbox", label = "Hide Buffs" }
   end
-  if unitKey == "target" or unitKey == "targettarget" or unitKey == "pet" then s[#s + 1] = { id = "hideDebuffs", type = "checkbox", label = "Hide Debuffs" } end
+  if large or unitKey == "targettarget" or unitKey == "pet" then s[#s + 1] = { id = "hideDebuffs", type = "checkbox", label = "Hide Debuffs" } end
   s[#s + 1] = { id = "hidden", type = "checkbox", label = "Hidden" }
   return s
 end
@@ -772,6 +773,7 @@ function EM.RegisterAll()
   end
   if ours("actionbars") then endcap("endcap_left", "left", "End Cap (Left)"); endcap("endcap_right", "right", "End Cap (Right)") end
   unit("player", "player", "Player Frame", BIG_UNIT); unit("target", "target", "Target Frame", BIG_UNIT, "targetfocus")
+  unit("focus_frame", "focus", "Focus Frame", BIG_UNIT, "targetfocus")
   unit("targettarget", "targettarget", "Target of Target", SMALL_UNIT, "targetfocus"); unit("pet_frame", "pet", "Pet Frame", SMALL_UNIT, "petframe")
   party()
   raid()

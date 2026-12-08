@@ -326,7 +326,8 @@ AFUI.Slash.Register("mappos", function()
       local ok, pos = pcall(C_Map.GetPlayerMapPosition, mapID, u)
       local px, py
       if ok and type(pos) == "table" then if pos.GetXY then px, py = pos:GetXY() else px, py = pos.x, pos.y end end
-      local wy, wx, wz, inst = UnitPosition and UnitPosition(u)
+      local wy, wx, wz, inst
+      if UnitPosition then wy, wx, wz, inst = UnitPosition(u) end
       local gx, gy = P.GroupPosition(mapID, u)
       AFUI.Print(string.format("  %s: on map %s, world %s %s inst %s, used %s", u, px and string.format("%.3f,%.3f", px, py) or "nil", tostring(wx and math.floor(wx)), tostring(wy and math.floor(wy)), tostring(inst), gx and string.format("%.3f,%.3f", gx, gy) or "none"))
     end

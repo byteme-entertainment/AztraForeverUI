@@ -295,10 +295,10 @@ function CF.GearScore(unit)
   local hunter = select(2, UnitClass(unit)) == "HUNTER"
   local total = 0
   for id = 1, 18 do
-    local link = id ~= 4 and GetInventoryItemLink(unit, id) -- 4: the shirt
+    local link = id ~= 4 and AFUI.WornItem(unit, id) -- 4: the shirt
     if link then
       local _, _, rarity, ilvl, _, _, _, _, loc = GetItemInfo(link)
-      local score = CF.ItemScore(rarity, ilvl, loc, (tonumber(link:match("item:%d+:(%d*)")) or 0) > 0)
+      local score = CF.ItemScore(rarity, ilvl, loc, (tonumber(tostring(link):match("item:%d+:(%d*)")) or 0) > 0)
       if hunter and (id == 16 or id == 17) then score = score * 0.3164 elseif hunter and id == 18 then score = score * 5.3224 end
       total = total + score
     end
@@ -368,6 +368,14 @@ end
 
 local function setShown(f, on) if on then f:Show() else f:Hide() end end
 
+---------------------------------------------------------------- turning the model
+CF.TURN_STEP, CF.TURN_SPEED = 0.4, 3 -- radians a click, radians a second held
+function CF.Turn(model, by)
+  if not (model and model.SetRotation) then return end
+  model.rotation = (model.rotation or 0.61) + by -- 0.61: the client's starting angle
+  model:SetRotation(model.rotation)
+end
+
 ---------------------------------------------------------------- the GearScore / Item Level plates
 local BOX_W, BOX_H, BOX_GAP = 96, 46, 8
 -- a small gold title over the number in its tier colour
@@ -388,9 +396,6 @@ local function scoreBox(name, parent, title, tipText, steps)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText(title .. " " .. (self.number or "..."), 1, 1, 1)
     GameTooltip:AddLine(tipText, 1, 0.82, 0, true)
-    for _, s in ipairs(steps) do
-      if self.number and self.number < s then GameTooltip:AddLine("Next colour at " .. s .. ".", 0.7, 0.7, 0.7); break end
-    end
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -420,33 +425,49 @@ local function showScores(entries, rel, relPoint, x, y)
 end
 
 ---------------------------------------------------------------- the same plates on the inspect window (the client's own; Blizzard_InspectUI loads on demand)
--- Another player's items arrive a moment after the window opens: until every worn one is known the plates read "...".
+-- Another player's items arrive after the window opens. Returns: every worn one is known, at least one is.
 function CF.InspectKnown(unit)
-  if not (GetInventoryItemLink and GetItemInfo) then return false end
-  local any, all = false, true
+  if not (GetInventoryItemLink and GetItemInfo) then return false, false end
+  local worn, known = 0, 0
   for id = 1, 18 do
     if id ~= 4 then
-      local link = GetInventoryItemLink(unit, id)
-      if link then any = true; if not GetItemInfo(link) then all = false end -- asking is what makes the client fetch it
-      elseif GetInventoryItemTexture and GetInventoryItemTexture(unit, id) then all = false end
+      local item = AFUI.WornItem(unit, id)
+      if item then
+        worn = worn + 1
+        if GetItemInfo(item) then known = known + 1 end -- asking is what makes the client fetch it
+      elseif GetInventoryItemTexture and GetInventoryItemTexture(unit, id) then worn = worn + 1 end
     end
   end
-  return any and all
+  return worn > 0 and known == worn, known > 0
 end
+
+-- Seconds: look again this often, show what is known after this long, give up after this long.
+CF.INSPECT_RETRY, CF.INSPECT_PARTIAL, CF.INSPECT_GIVEUP = 0.5, 2, 10
 
 local inspectBoxes
 local inspectLater = CreateFrame("Frame")
 inspectLater:Hide()
+local waited, wait, who = 0, 0, nil
 local function inspectSoon()
-  if inspectBoxes and InspectFrame and InspectFrame:IsShown() then inspectLater:Show() end
+  if inspectBoxes and InspectFrame and InspectFrame:IsShown() then wait = 0; inspectLater:Show() end
 end
 
 function CF.RefreshInspect()
   local unit = inspectBoxes and InspectFrame and InspectFrame.unit
   if not unit then return end
+  local guid = UnitGUID and UnitGUID(unit) or unit
+  if guid ~= who then who, waited = guid, 0 end
   showScores(inspectBoxes, InspectSecondaryHandSlot, "TOP", 0, 6)
 end
-inspectLater:SetScript("OnUpdate", function(self) self:Hide(); CF.RefreshInspect() end) -- one redraw per frame, however many slots changed
+-- One redraw per frame however many slots changed, then a retry while something is still loading: no event is promised for it.
+inspectLater:SetScript("OnUpdate", function(self, elapsed)
+  waited, wait = waited + (elapsed or 0), wait - (elapsed or 0)
+  if wait > 0 then return end
+  wait = CF.INSPECT_RETRY
+  CF.RefreshInspect()
+  local unit = InspectFrame and InspectFrame:IsShown() and InspectFrame.unit
+  if not unit or CF.InspectKnown(unit) or waited >= CF.INSPECT_GIVEUP then self:Hide() end
+end)
 
 function CF.SetupInspect()
   if inspectBoxes or not (_G.InspectPaperDollFrame and _G.InspectSecondaryHandSlot) then return end
@@ -454,21 +475,38 @@ function CF.SetupInspect()
   local function value(fn)
     return function()
       local unit = InspectFrame.unit
-      if CF.InspectKnown(unit) then return fn(unit) end
+      local all, some = CF.InspectKnown(unit)
+      if all or (some and waited >= CF.INSPECT_PARTIAL) then return fn(unit) end
     end
   end
   inspectBoxes = {
-    { box = scoreBox("AFUI_InspectGearScoreBox", InspectPaperDollFrame, "GearScore", "Their equipped gear, counted as GearScore Lite does.", CF.SCORE_STEPS),
+    { box = scoreBox("AFUI_InspectGearScoreBox", InspectPaperDollFrame, "GearScore", "Their equipped gear.", CF.SCORE_STEPS),
       key = "charGearScore", value = value(function(unit) return CF.GearScore(unit) end) },
     { box = scoreBox("AFUI_InspectItemLevelBox", InspectPaperDollFrame, "Item Level", "The average item level of their equipped gear.", CF.LEVEL_STEPS),
       key = "charItemLevel", value = value(function(unit) return AFUI.ItemLevel and AFUI.ItemLevel.EquippedAverage(unit) or 0 end) },
   }
   CF.InspectBoxes = inspectBoxes
-  InspectPaperDollFrame:HookScript("OnShow", inspectSoon)
+  InspectPaperDollFrame:HookScript("OnShow", function() waited = 0; inspectSoon() end)
   if _G.InspectPaperDollItemSlotButton_Update then hooksecurefunc("InspectPaperDollItemSlotButton_Update", inspectSoon) end
   if AFUI.QoL and AFUI.QoL.Watch then AFUI.QoL.Watch("charGearScore", inspectSoon); AFUI.QoL.Watch("charItemLevel", inspectSoon) end
   inspectSoon()
 end
+-- Says what the client knows about each slot of the inspected player, for when the plates still read "...".
+if AFUI.Slash and AFUI.Slash.Register then
+  AFUI.Slash.Register("inspectinfo", function()
+    local unit = InspectFrame and InspectFrame.unit or "target"
+    for id = 1, 18 do
+      local item = AFUI.WornItem(unit, id)
+      local texture = GetInventoryItemTexture and GetInventoryItemTexture(unit, id)
+      if item or texture then
+        DEFAULT_CHAT_FRAME:AddMessage(("slot %d: link %s, id %s, icon %s, info %s"):format(id,
+          tostring(GetInventoryItemLink(unit, id) ~= nil), tostring(GetInventoryItemID and GetInventoryItemID(unit, id)),
+          tostring(texture ~= nil), tostring(item and GetItemInfo(item) ~= nil)))
+      end
+    end
+  end)
+end
+
 AFUI.On("ADDON_LOADED", function(_, addon) if addon == "Blizzard_InspectUI" then CF.SetupInspect() end end)
 AFUI.On("PLAYER_LOGIN", function() CF.SetupInspect() end)
 for _, e in ipairs({ "INSPECT_READY", "UNIT_INVENTORY_CHANGED", "GET_ITEM_INFO_RECEIVED" }) do AFUI.On(e, inspectSoon) end
@@ -791,8 +829,24 @@ local function setup()
   end
   ctl(1, "common-icon-zoomin", "Zoom In", function() zoom(0.1) end)
   ctl(2, "common-icon-zoomout", "Zoom Out", function() zoom(-0.1) end)
-  ctl(3, "common-icon-rotateleft", "Rotate Left", function() if Model_RotateLeft and model then Model_RotateLeft(model) end end)
-  ctl(4, "common-icon-rotateright", "Rotate Right", function() if Model_RotateRight and model then Model_RotateRight(model) end end)
+  -- The client's Model_RotateLeft/Right turn 0.03 rad a call (it expects to be held): a click would not be seen. A click turns a step, holding keeps turning.
+  local function rotate(i, icon, tip, dir)
+    local b = ctl(i, icon, tip, function() CF.Turn(model, dir * CF.TURN_STEP) end)
+    local down, up = b:GetScript("OnMouseDown"), b:GetScript("OnMouseUp")
+    local function stop() b:SetScript("OnUpdate", nil) end
+    b:SetScript("OnMouseDown", function(self, ...)
+      down(self, ...)
+      local held = 0
+      self:SetScript("OnUpdate", function(_, dt)
+        held = held + dt
+        if held > 0.25 then CF.Turn(model, dir * CF.TURN_SPEED * dt) end
+      end)
+    end)
+    b:SetScript("OnMouseUp", function(self, ...) up(self, ...); stop() end)
+    b:SetScript("OnHide", stop)
+  end
+  rotate(3, "common-icon-rotateleft", "Rotate Left", -1)
+  rotate(4, "common-icon-rotateright", "Rotate Right", 1)
   ctl(5, "common-icon-undo", "Reset Camera", function()
     scale = 1
     if model then
@@ -876,7 +930,7 @@ local function setup()
 
   -- two plates above the weapon slots: GearScore and Item Level
   local scoreBoxes = {
-    { box = scoreBox("AFUI_GearScoreBox", pd, "GearScore", "Your equipped gear, counted as GearScore Lite does.", CF.SCORE_STEPS),
+    { box = scoreBox("AFUI_GearScoreBox", pd, "GearScore", "Your equipped gear.", CF.SCORE_STEPS),
       key = "charGearScore", value = function() return CF.GearScore() end },
     { box = scoreBox("AFUI_ItemLevelBox", pd, "Item Level", "The average item level of your equipped gear.", CF.LEVEL_STEPS),
       key = "charItemLevel", value = function() return AFUI.ItemLevel and AFUI.ItemLevel.EquippedAverage() or 0 end },

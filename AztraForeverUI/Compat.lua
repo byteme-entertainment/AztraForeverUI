@@ -155,6 +155,17 @@ else
   function AFUI.CooldownSet(cd, start, duration) CooldownFrame_Set(cd, start, duration, true) end
 end
 
+-- Small aura icons draw only the swipe: the client's (or OmniCC's) countdown text is wider than the icon and runs into its neighbours.
+-- What a unit wears in a slot: the link, or just the item id while another player's link has not loaded.
+function AFUI.WornItem(unit, id)
+  return (GetInventoryItemLink and GetInventoryItemLink(unit, id)) or (GetInventoryItemID and GetInventoryItemID(unit, id)) or nil
+end
+
+function AFUI.QuietCooldown(cd)
+  cd.noCooldownCount = true
+  if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(true) end
+end
+
 -- Events after which the screen may have a new size (resolution, UI scale). 2.4.3 FrameXML only uses
 -- DISPLAY_SIZE_CHANGED (ContainerFrame.lua); 2.5.3 documents both (UIManagerDocumentation, VideoDocumentation).
 AFUI.SCREEN_EVENTS = IS_243 and { "DISPLAY_SIZE_CHANGED" } or { "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }

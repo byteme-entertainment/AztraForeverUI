@@ -214,7 +214,7 @@ end
 -- Forever's name, import and unsaved-changes dialogs: DiamondMetal border, red buttons along the bottom (130x22 at BOTTOMLEFT /
 -- BOTTOMRIGHT +-25,+25; the unsaved-changes one has Save & Proceed 160, Proceed 115 and Cancel 115).
 local function buildAsk()
-  ask = W.Panel("AFUI_EditModeAsk", 320, 150)
+  ask = W.Panel("AFUI_EditModeAsk", 320, 150, true) -- opaque: it opens over the HUD dialog
   ask:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
   ask:SetFrameStrata("TOOLTIP") -- above the dialogs it was opened from
   ask.title = W.Label(ask, "GameFontHighlight", "", "TOP", ask, "TOP", 0, -20)
@@ -267,7 +267,7 @@ function D.Ask(opts)
   ask.bigLabel:Hide(); ask.bigBox:Hide(); ask.nameLabel:Hide(); ask.editBox:Hide(); ask.account:Hide(); ask.message:Hide(); ask.alt:Hide()
   local h
   if opts.big then -- import / share: Import Text, then the name
-    h = opts.edit and 370 or 300
+    h = opts.edit and 390 or 300 -- 390: the checkbox clears the buttons
     ask.title:ClearAllPoints(); ask.title:SetPoint("TOP", ask, "TOP", 0, -20)
     ask.bigLabel:SetText(opts.bigLabel or ""); ask.bigLabel:Show()
     ask.bigBox:Show(); ask.big:SetText(opts.bigText or ""); ask.big:HighlightText(); if opts.bigText then ask.big:SetFocus() end

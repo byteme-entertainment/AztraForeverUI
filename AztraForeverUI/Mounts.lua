@@ -429,7 +429,9 @@ end
 function M.IsOpen() return M.panel ~= nil and M.panel:IsShown() end
 
 function M.Close()
-  if not M.panel then return end
+  if not M.IsOpen() then return end
+  -- the panel holds secure buttons: hiding it in combat is blocked by the client
+  if InCombatLockdown and InCombatLockdown() then AFUI.RunOutOfCombat(M.Close); return end
   M.panel:Hide()
   if M.tab then M.tab.glow:Hide(); M.tab.grad:Hide(); M.tab:SetChecked(false) end
   local w = AFUI.Spellbook and AFUI.Spellbook.win
@@ -439,6 +441,7 @@ end
 
 function M.Open()
   if not M.panel or not M.HasAPI() then return end
+  if InCombatLockdown and InCombatLockdown() then if M.tab then M.tab:SetChecked(false) end; return end
   M.dirty = false
   M.Refresh()
   M.panel:Show()

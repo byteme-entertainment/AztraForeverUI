@@ -191,8 +191,8 @@ local function build(key, unit)
     local s = b.settings
     local scale = s.scale or 1
     f:SetScale(scale)
-    if key == "target" then -- TargetSpellBarMixin:AdjustPosition (blizzard_unitframe/mainline/targetframe.lua:830-855)
-      local t = AFUI.Units and AFUI.Units.target
+    if key ~= "player" then -- target and focus: TargetSpellBarMixin:AdjustPosition (blizzard_unitframe/mainline/targetframe.lua:830-855)
+      local t = AFUI.Units and AFUI.Units[key]
       if not t then return end
       f:ClearAllPoints()
       if not (t.settings and t.settings.buffsOnTop) and t.auraRows > (t.totShown and 2 or 0) then f:SetPoint("TOPLEFT", t.auras, "BOTTOMLEFT", 18, -10)
@@ -215,16 +215,16 @@ local function build(key, unit)
     b.place()
   end
 
-  if key == "target" then b.setLook("SMALL"); f:SetFrameStrata("LOW") end
+  if key ~= "player" then b.setLook("SMALL"); f:SetFrameStrata("LOW") end
   return b
 end
 
 function AFUI.SetupCastBars()
-  for _, n in ipairs({ "CastingBarFrame", "TargetFrameSpellBar" }) do
-    if _G[n] then AFUI.Kill(_G[n], n == "TargetFrameSpellBar") end
+  for _, n in ipairs({ "CastingBarFrame", "TargetFrameSpellBar", "FocusFrameSpellBar" }) do
+    if _G[n] then AFUI.Kill(_G[n], n ~= "CastingBarFrame") end
   end
-  local bars = { player = build("player", "player"), target = build("target", "target") }
-  AFUI.CastBars.player, AFUI.CastBars.target = bars.player, bars.target
+  local bars = { player = build("player", "player"), target = build("target", "target"), focus = build("focus", "focus") }
+  AFUI.CastBars.player, AFUI.CastBars.target, AFUI.CastBars.focus = bars.player, bars.target, bars.focus
   for _, b in pairs(bars) do b.place() end
 
   local function route(method, text)
@@ -243,6 +243,7 @@ function AFUI.SetupCastBars()
     end
   end)
   AFUI.On("PLAYER_TARGET_CHANGED", function() bars.target.place(); bars.target.start() end)
+  AFUI.On("PLAYER_FOCUS_CHANGED", function() bars.focus.place(); bars.focus.start() end)
 end
 
 AFUI.RegisterModule("CastBars", { OnLogin = AFUI.SetupCastBars })

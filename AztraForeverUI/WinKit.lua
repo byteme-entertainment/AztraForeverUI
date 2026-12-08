@@ -740,7 +740,8 @@ K.LEFT_WINDOWS = { "CharacterFrame", "SpellBookFrame", "PlayerTalentFrame", "Fri
 function K.closeOthers(self, names)
   for _, n in ipairs(names or K.LEFT_WINDOWS) do
     local o = g(n)
-    if o and o ~= self and o.IsShown and o:IsShown() then
+    if o and o ~= self and o.IsShown and o:IsShown()
+      and not (InCombatLockdown and InCombatLockdown() and o.IsProtected and o:IsProtected()) then -- the client blocks hiding those in combat
       if type(HideUIPanel) == "function" then HideUIPanel(o) else o:Hide() end
     end
   end
