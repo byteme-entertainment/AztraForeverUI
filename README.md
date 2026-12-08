@@ -163,6 +163,8 @@ Every switch is **on** by default, **except** that a part starts **off** while a
 
 Thank you for using Aztra's Forever UI. Made with love by Aztra, specifically designed for Crusader-Storm.
 
+**Special thanks** to ALINUX, Rosasterkur and Hata for testing and reporting issues.
+
 ## Rights
 
 All rights reserved. (c) 2026 ByteMe Entertainment.
