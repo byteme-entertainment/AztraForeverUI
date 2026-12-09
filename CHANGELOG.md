@@ -1,6 +1,17 @@
 # Changelog
 
-## 0.99.8 Beta (latest)
+## 1.0 (latest)
+
+**Aztra's Forever UI 1.0: out of beta.**
+
+- **Setup window:** pick the **Modern** or **Classic** layout with a picture, and turn on automatic repair and junk selling. Open it again with `/afui wizard`.
+- **What's new** window after each update (`/afui news`).
+- **Search box** in Settings: type a word and every page is searched.
+- **Shorter `/afui help`.** The tools for bug reports (audit, dump, taint...) moved to `/afui dev`.
+- **FAQ** with the most common questions: see FAQ.md.
+- The mailbox and the auction house skins stay optional and off by default; they are still marked beta.
+
+## 0.99.8 Beta
 
 - **New setup window.** Two columns now: pick the **Modern** or **Classic** layout with a picture (applied when you click), and turn on **Repair automatically** and **Sell junk automatically**. Open it again any time with `/afui wizard`.
 - **What's new window**, shown once after an update. Open it again with `/afui news` or the button in Settings > General.

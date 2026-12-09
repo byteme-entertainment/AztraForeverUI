@@ -1,6 +1,6 @@
 # Aztra's Forever UI
 
-> **Version 0.99.8 Beta.** This addon was specifically designed for **Crusader-Storm**. It is a public beta: please report anything odd. [Download the latest version](https://github.com/byteme-entertainment/AztraForeverUI/releases/latest) · [Changelog](CHANGELOG.md)
+> **Version 1.0.** This addon was specifically designed for **Crusader-Storm**. Found a problem? Type `/afui bug` in game and open an [issue](https://github.com/byteme-entertainment/AztraForeverUI/issues). [Download the latest version](https://github.com/byteme-entertainment/AztraForeverUI/releases/latest) · [Changelog](CHANGELOG.md) · [FAQ](FAQ.md)
 
 **Make World of Warcraft: The Burning Crusade Classic look and play like Blizzard's *WoW: Forever UI*.**
 
@@ -28,7 +28,7 @@ Aztra's Forever UI is an addon for the **2.5.3** client. It redraws the interfac
 | **Edit Mode** | Move, scale and snap frames; per-frame settings (for example **Show Portrait**); presets **Modern** and **Classic**; saved layouts you can create, copy, rename, delete, import and export. |
 | **Quality of life** | Item level on bags and gear, vendor price in tooltips, a **Sell Junk** button at vendors (and an optional auto-sell), new-item glow, auto-track new quests, quest pins on the map, copy links from chat, Copy Chat, hide lower spell ranks, nameplate debuffs, a first-run setup wizard (recommended UI scale, nameplates, clash warnings). |
 
-### New in the beta
+### More windows
 
 | | |
 | --- | --- |
@@ -90,20 +90,21 @@ Example: a Resto Druid picks the list *Healer: Resto Druid HoTs*, mode *Only lis
 | --- | --- |
 | `/afui` or `/afui config [page]` | Open the settings window (pages: general, actionbars, chat, tooltips, nameplates, tracker, about). |
 | `/afui bug` (or `/afui report`) | One report to copy and paste when something is wrong: version, client, screen, class and level, addons, switches, errors, the open window's diagnostics. No character, realm or guild name. |
-| `/afui dump [on\|off\|clear]` | Save the real layout of the open mail, trainer, auction, bank, vendor or possess bar window for the author (`on`: each one as you open it). Names and mail text are stored as lengths only. |
-| `/afui help` | List every command. |
+| `/afui help` | List the commands. |
+| `/afui news` | Show the What's new window. |
 | `/afui wizard` | Run the first-time setup again (UI scale, nameplates, clashing addons). |
 | `/afui keybind` | Quick Keybind Mode: hover an action button and press a key. |
 | `/afui npdebuffs` | Turn your debuffs on enemy nameplates on or off. |
 | `/afui resetwindows` | Put every window back at its default spot. |
 | `/afui questie` | Explain why Questie's tracker might not show. |
-| `/afui audit [report]`, `/afui shots` | Developer tools: measure every window, or take a screenshot of each. |
+| `/afui dev` | List the tools for bug reports and the author (audit, dump, taint and more). You only need them when asked. |
 | `/editmode` | Move and resize the HUD. |
 | `/professions`, `/prof` | Open the professions overview. |
 | `/copychat` | Open the Copy Chat window. |
 
 ## Known limitations
 
+- The mailbox and the auction house skins are optional extras, still marked beta and off by default (Settings > Windows).
 - **2.5.3 (build 42328) only.** Other client builds are not tested and may show errors.
 - It re-skins the client's own windows. The client's options windows (Video, Sound, Interface, Key Bindings) stay as Blizzard made them.
 - Some actions are protected by the game and cannot change in combat. Edit Mode and key binding changes wait until combat ends.

@@ -348,8 +348,8 @@ W.NEWS_W = 420
 -- Edit for every release (4-5 lines, 48 characters at most each).
 W.NEWS = {
   "Pick the Modern or Classic layout in the setup",
-  "Turn on auto repair and junk selling there too",
   "A search box at the top of the settings window",
+  "Shorter /afui help: /afui dev has the bug tools",
   "Open this list again any time with /afui news",
 }
 

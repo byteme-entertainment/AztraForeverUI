@@ -84,20 +84,28 @@ function S.Register(name, fn, help, usage)
   S.cmds[name] = { fn = fn, help = help or "", usage = usage or ("/afui " .. name) }
 end
 function S.Info(usage, help) S.info[#S.info + 1] = { usage = usage, help = help } end
+-- Tools for bug reports and the author: they work as ever but only /afui dev lists them, so the help stays short for players.
+S.DEV = {}
+for w in ("anchors ahreport audit shots taint dump loot mailreport mailauto mappos mappin maphit bars skillup qlog trainerreport inspectinfo focus"):gmatch("%S+") do S.DEV[w] = true end
 -- { { usage, help }, ... } in the order shown: the registered words, then the info lines.
-function S.HelpLines()
+function S.HelpLines(dev)
   local out = {}
-  for _, n in ipairs(S.order) do local c = S.cmds[n]; out[#out + 1] = { c.usage, c.help } end
+  for _, n in ipairs(S.order) do
+    local c = S.cmds[n]
+    if (S.DEV[n] and true or false) == (dev and true or false) then out[#out + 1] = { c.usage, c.help } end
+  end
+  if dev then return out end
+  out[#out + 1] = { "/afui dev", "tools for bug reports (audit, dump, taint...)" }
   out[#out + 1] = { "/afui help", "this list" }
   for _, i in ipairs(S.info) do out[#out + 1] = { i.usage, i.help } end
   return out
 end
-function S.Help()
-  AFUI.Print("|cffffd100Aztra's Forever UI|r  |cffbfbfbfslash commands|r")
-  for _, l in ipairs(S.HelpLines()) do
-    AFUI.Print("  |cff66ccff" .. l[1] .. "|r  |cffbfbfbf" .. l[2] .. "|r")
-  end
+local function printLines(title, lines)
+  AFUI.Print("|cffffd100Aztra's Forever UI|r  |cffbfbfbf" .. title .. "|r")
+  for _, l in ipairs(lines) do AFUI.Print("  |cff66ccff" .. l[1] .. "|r  |cffbfbfbf" .. l[2] .. "|r") end
 end
+function S.Help() printLines("slash commands", S.HelpLines()) end
+S.cmds.dev = { fn = function() printLines("tools for bug reports", S.HelpLines(true)) end, usage = "/afui dev", help = "" }
 function S.Run(msg)
   local word, rest = tostring(msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
   word = word:lower()
