@@ -21,6 +21,7 @@ D.WINDOWS = {
   { key = "auction_bid", root = "AuctionFrame", page = "AuctionFrameBid", group = "auction", how = "auction house, Bids tab" },
   { key = "auction_auctions", root = "AuctionFrame", page = "AuctionFrameAuctions", group = "auction", how = "auction house, Auctions tab" },
   { key = "bank", root = "BankFrame", group = "bags", how = "talk to a banker" },
+  { key = "raid", root = "FriendsFrame", page = "RaidFrame", group = "social", how = "Social window, Raid tab, while in a raid" },
   { key = "merchant", root = "MerchantFrame", group = "merchant", how = "talk to a vendor" },
   { key = "bars_possess", roots = BARS, group = "actionbars", how = "while possessing / in a vehicle or override bar" },
 }

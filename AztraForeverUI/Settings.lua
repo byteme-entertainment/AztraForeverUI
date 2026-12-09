@@ -1,6 +1,7 @@
 -- The "Aztra's Forever UI" settings window: /afui, /afui config, the Game Menu button and the gear in the Edit Mode dialog.
 -- Forever's metal portrait frame (WinKit.window), the side tabs of its other windows (one per category), a scrolled two-column grid (label on the left, the control right-aligned in
 -- a fixed column: Edit Mode's checkbox / dropdown / slider / red button), a tooltip on every option, "Defaults" (this page) and "Okay".
+-- A search box in the title row lists the matching options of every page in the same grid (label or tooltip, plain text).
 -- It never touches Blizzard's own option windows. Everything is our own frames: it opens in combat too.
 --
 -- HOW A MODULE OFFERS AN OPTION
@@ -33,6 +34,8 @@ S.CATEGORIES = {
   { key = "about", label = "About", icon = "INV_Misc_Book_09", desc = "What this addon is and how to reach it." },
 }
 S.current = "general"
+S.query = "" -- the search text, trimmed; "" = no search
+S.SEARCH_W = 180
 
 -- How many side tabs fit at the full pitch (8 px bottom margin); when not all n do, a down arrow takes the bottom strip and the column scrolls.
 function S.TabCapacity(n)
@@ -128,6 +131,41 @@ function S.Entries(category)
     if o.category == category and S.Visible(o) then out[#out + 1] = o end
   end
   return out
+end
+
+local function trim(s) return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
+
+-- Every visible option of every page (in page order) whose label or tooltip contains the text, any case, no patterns.
+function S.Search(text)
+  local out, q = {}, trim(text):lower()
+  if q == "" then return out end
+  local function has(s) return type(s) == "string" and s:lower():find(q, 1, true) ~= nil end
+  for _, c in ipairs(S.CATEGORIES) do
+    for _, o in ipairs(S.Entries(c.key)) do
+      if o.type ~= "text" and (has(o.label) or has(o.tooltip)) then out[#out + 1] = o end
+    end
+  end
+  return out
+end
+
+-- What the list holds: the search results, else the current page.
+function S.Shown()
+  if S.query ~= "" then return S.Search(S.query) end
+  return S.Entries(S.current)
+end
+
+function S.SetSearch(text)
+  local q = trim(text)
+  if q ~= S.query then -- the client's OnTextChanged also fires for our own SetText: no second rebuild (it would jump the scroll)
+    S.query = q
+    S.Rebuild()
+  end
+  return #S.Search(q)
+end
+
+function S.SearchSummary(n, query, pageLabel)
+  local found = n == 0 and "No option matches" or n == 1 and "1 option matches" or (n .. " options match")
+  return found .. ' "' .. query .. '". Esc or the X goes back to ' .. pageLabel .. "."
 end
 
 -- The value of an option, read without providing its key.
@@ -229,9 +267,13 @@ def { category = "general", type = "button", id = "openEditMode", label = "Open 
   requires = function() return AFUI.EditMode ~= nil and AFUI.EditMode.Open ~= nil end,
   onClick = function() S.Close(); AFUI.EditMode.Open() end }
 def { category = "general", type = "button", id = "wizard", label = "Run the setup wizard again",
-  tooltip = "The first-run helper: the UI scale Forever is drawn at, nameplates and addons that clash. The same as /afui wizard.",
+  tooltip = "The first-run helper: the UI scale Forever is drawn at, nameplates, the Modern or Classic layout, vendor helpers and addons that clash. The same as /afui wizard.",
   requires = function() return AFUI.Wizard ~= nil end,
   onClick = function() AFUI.Wizard.Show() end }
+def { category = "general", type = "button", id = "news", label = "What's new",
+  tooltip = "The changes in this version: the window shown once after an update. The same as /afui news.",
+  requires = function() return AFUI.Wizard ~= nil and AFUI.Wizard.ShowNews ~= nil end,
+  onClick = function() AFUI.Wizard.ShowNews() end }
 def { category = "general", type = "button", id = "commands", label = "List the slash commands",
   tooltip = "Prints every /afui command in the chat window. The same as /afui help.",
   onClick = function() AFUI.Slash.Help() end }
@@ -412,7 +454,7 @@ def { category = "about", type = "text", id = "aboutCmds", lines = 2,
 def { category = "about", type = "text", id = "aboutThanks", lines = 2,
   text = "|cffffd100Thank you for using and supporting Aztra's Forever UI.|r Made with love by Aztra." }
 def { category = "about", type = "text", id = "aboutCrusader", lines = 2,
-  text = "|cffffd100Version 0.99.7 Beta.|r This addon was specifically designed for |cff66ccffCrusader-Storm|r. Please report anything odd you find while testing." }
+  text = "|cffffd100Version 0.99.8 Beta.|r This addon was specifically designed for |cff66ccffCrusader-Storm|r. Please report anything odd you find while testing." }
 -- WoW cannot open a browser: a link button shows the url in a small box, Ctrl+C copies it.
 S.LINKS = {} -- add { id, label, url } entries here; each one becomes a button on the About page
 S.LINK_HINT = "Press Ctrl+C to copy, then paste in your browser"
@@ -444,6 +486,7 @@ local function tipOn(cell, o, widgets)
     GameTooltip:SetText(o.label or "", 1, 1, 1)
     if o.tooltip then GameTooltip:AddLine(o.tooltip, 1, 0.82, 0, true) end
     if o.default ~= nil and o.type ~= "button" then GameTooltip:AddLine("Default: " .. S.Display(o, o.default), 0.55, 0.55, 0.55) end
+    if S.query ~= "" and o.category then GameTooltip:AddLine("Page: " .. S.CATEGORIES[categoryIndex(o.category)].label, 0.55, 0.55, 0.55) end
     GameTooltip:Show()
   end
   local function hide() if GameTooltip then GameTooltip:Hide() end end
@@ -524,18 +567,31 @@ local function paint(o)
 end
 
 -- The values of every shown cell, re-read (after a click, "Defaults", a slash command or another module's change).
+-- The line under "Search results": a switch waiting for a reload matters more than the count (its own page's notice is not listed).
+function S.SearchLine(n)
+  local AC = AFUI.AddonCompat
+  local pending = AC and AC.PendingText and AC.PendingText(true)
+  if pending and pending:find("^Waiting") then return pending .. " Type /reload." end
+  return S.SearchSummary(n, S.query, S.CATEGORIES[categoryIndex(S.current)].label)
+end
+
 function S.Refresh()
   if not (win and win:IsShown()) then return end
-  for _, o in ipairs(S.Entries(S.current)) do paint(o) end
+  local shown = S.Shown()
+  for _, o in ipairs(shown) do paint(o) end
+  if S.query ~= "" then desc:SetText(S.SearchLine(#shown)) end
 end
 
 -- The page: the cells of the current category in the grid, the scroll range and the empty message.
 function S.Rebuild()
   if not win then return end
   local cat = S.CATEGORIES[categoryIndex(S.current)]
-  header:SetText(cat.label); desc:SetText(cat.desc or "")
+  local searching = S.query ~= ""
   for _, c in pairs(cells) do c:Hide() end
-  local shown = S.Entries(S.current)
+  local shown = S.Shown()
+  header:SetText(searching and "Search results" or cat.label)
+  desc:SetText(searching and S.SearchLine(#shown) or cat.desc or "")
+  if searching then win.defaults:Hide() else win.defaults:Show() end
   local items = {}
   for i, o in ipairs(shown) do items[i] = { span = S.Span(o), h = S.ItemHeight(o) } end
   local pos, total = S.Grid(items, S.COL_W, S.GAP, S.ROW_GAP)
@@ -547,20 +603,67 @@ function S.Rebuild()
     paint(o)
   end
   content:SetHeight(math.max(total, 1))
-  if #shown == 0 then emptyText:Show() else emptyText:Hide() end
+  if #shown == 0 and not searching then emptyText:Show() else emptyText:Hide() end
   if S.bar then S.bar:Refresh() end
   sf:SetVerticalScroll(0)
   if S.bar then S.bar:Refresh() end
-  for i, b in ipairs(S.tabs or {}) do b.afActive = S.CATEGORIES[i].key == S.current end
-  S.TabScroll(0, categoryIndex(S.current))
+  for i, b in ipairs(S.tabs or {}) do b.afActive = not searching and S.CATEGORIES[i].key == S.current end
+  if not searching then S.TabScroll(0, categoryIndex(S.current)) end
   if K() then K().refreshTabs() end
+end
+
+local searchBox
+
+-- Leaves the search without rebuilding: the caller does.
+local function dropSearch()
+  S.query = ""
+  if searchBox then searchBox:SetText(""); searchBox:ClearFocus() end
+end
+
+function S.ClearSearch()
+  if searchBox then searchBox:SetText(""); searchBox:ClearFocus() end
+  S.SetSearch("")
 end
 
 function S.Select(key)
   if not categoryIndex(key) then return false end
   S.current = key
+  dropSearch()
   if win then S.Rebuild() end
   return true
+end
+
+-- The Spellbook's search box art (common-input / common-search), in the title row.
+local function makeSearch(f)
+  local e = CreateFrame("EditBox", "AFUI_SettingsSearch", f, "InputBoxTemplate")
+  e:SetAutoFocus(false); e:SetWidth(S.SEARCH_W); e:SetHeight(20); e:SetMaxLetters(40); e:SetFrameLevel(f:GetFrameLevel() + 12)
+  e:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -33)
+  for _, k in ipairs({ "Left", "Middle", "Right" }) do local t = _G["AFUI_SettingsSearch" .. k]; if t then t:Hide() end end
+  local function art(layer, name) local t = e:CreateTexture(nil, layer); AFUI.SetAtlas(t, name); return t end
+  local l = art("BACKGROUND", "common-input-left"); l:SetPoint("TOPLEFT", e, "TOPLEFT", -4, 3); l:SetPoint("BOTTOMLEFT", e, "BOTTOMLEFT", -4, -3); l:SetWidth(10)
+  local r = art("BACKGROUND", "common-input-left"); r:SetPoint("TOPRIGHT", e, "TOPRIGHT", 4, 3); r:SetPoint("BOTTOMRIGHT", e, "BOTTOMRIGHT", 4, -3); r:SetWidth(10)
+  local en = AFUI_ATLAS and AFUI_ATLAS["common-input-left"]
+  if en then r:SetTexCoord(en[5], en[4], en[6], en[7]) end
+  local m = art("BACKGROUND", "common-input-middle"); m:SetPoint("TOPLEFT", l, "TOPRIGHT"); m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT")
+  local mag = art("OVERLAY", "common-search-magnifyingglass"); mag:SetWidth(10); mag:SetHeight(10); mag:SetPoint("LEFT", e, "LEFT", 1, -1)
+  e:SetTextInsets(16, 20, 0, 0)
+  local hint = e:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  hint:SetPoint("LEFT", e, "LEFT", 16, 0); hint:SetText("Search")
+  local clear = CreateFrame("Button", "AFUI_SettingsSearchClear", e)
+  clear:SetWidth(14); clear:SetHeight(14); clear:SetPoint("RIGHT", e, "RIGHT", -2, 0); clear:Hide()
+  AFUI.SetButtonAtlas(clear, { "common-search-clearbutton", "common-search-clearbutton", "common-search-clearbutton" })
+  clear:SetScript("OnClick", function() S.ClearSearch() end)
+  e:SetScript("OnTextChanged", function(self)
+    local text = self:GetText() or ""
+    if text == "" then clear:Hide() else clear:Show(); hint:Hide() end
+    if text == "" and not (self.HasFocus and self:HasFocus()) then hint:Show() end
+    S.SetSearch(text)
+  end)
+  e:SetScript("OnEscapePressed", function() S.ClearSearch() end)
+  e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  e:SetScript("OnEditFocusGained", function() hint:Hide() end)
+  e:SetScript("OnEditFocusLost", function(self) if (self:GetText() or "") == "" then hint:Show() end end)
+  return e
 end
 
 local function build()
@@ -585,7 +688,8 @@ local function build()
   local rule = f:CreateTexture(nil, "ARTWORK"); AFUI.SetColor(rule, 0.45, 0.37, 0.2, 0.9)
   rule:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -58); rule:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -58); rule:SetHeight(1)
   desc = f:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-  desc:SetPoint("TOPLEFT", f, "TOPLEFT", S.LIST_X, -64); desc:SetWidth(S.LIST_W); desc:SetJustifyH("LEFT")
+  desc:SetPoint("TOPLEFT", f, "TOPLEFT", S.LIST_X, -64); desc:SetWidth(S.LIST_W); desc:SetHeight(14); desc:SetJustifyH("LEFT") -- one row: a long search is cut
+  searchBox = makeSearch(f)
 
   -- the dark inset behind the list and its bar
   local inset = CreateFrame("Frame", nil, f)
@@ -652,6 +756,7 @@ function S.Open(category)
   local f = build()
   if not f then return false end
   if category and categoryIndex(category) then S.current = category end
+  dropSearch()
   f:Show()
   S.Rebuild() -- every time it opens: an option whose key was asked for meanwhile is there
   f:Raise()

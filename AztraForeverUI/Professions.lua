@@ -783,9 +783,18 @@ local function buildOverview()
   local s3 = newCard(content, false); s3:SetPoint("TOPLEFT", s2, "TOPRIGHT", -6, 0)
   content.primary1, content.primary2, content.cooking, content.fishing, content.firstaid = p1, p2, s1, s2, s3
   f.tabs = newTabs(f)
-  f:SetScript("OnShow", function(self) self:Raise(); P.RefreshOverview() end)
-  f:SetScript("OnHide", function() StaticPopup_Hide("AFUI_UNLEARN_SKILL"); if P.OnHide then P.OnHide() end end)
-  table.insert(UISpecialFrames, "AFUI_ProfessionsFrame")
+  -- Escape hides what UISpecialFrames names, and the client blocks that for this window in combat: a plain frame stands in.
+  local esc = CreateFrame("Frame", "AFUI_ProfessionsEsc", UIParent)
+  esc:Hide()
+  local function closeLater() f:Hide() end
+  esc:SetScript("OnHide", function(self)
+    if self:IsShown() or not f:IsShown() then return end -- UIParent hiding, or the window closed by other means
+    combatRefused()
+    AFUI.RunOutOfCombat(closeLater)
+  end)
+  f:SetScript("OnShow", function(self) self:Raise(); esc:Show(); P.RefreshOverview() end)
+  f:SetScript("OnHide", function() esc:Hide(); StaticPopup_Hide("AFUI_UNLEARN_SKILL"); if P.OnHide then P.OnHide() end end)
+  table.insert(UISpecialFrames, "AFUI_ProfessionsEsc")
   return f
 end
 

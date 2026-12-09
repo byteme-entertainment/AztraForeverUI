@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.99.7 Beta (latest)
+## 0.99.8 Beta (latest)
+
+- **New setup window.** Two columns now: pick the **Modern** or **Classic** layout with a picture (applied when you click), and turn on **Repair automatically** and **Sell junk automatically**. Open it again any time with `/afui wizard`.
+- **What's new window**, shown once after an update. Open it again with `/afui news` or the button in Settings > General.
+- **Search box in Settings.** Type a word, like "repair", and every page is searched.
+- **Professions window:** pressing Escape in combat no longer causes an error. The window closes when the fight ends.
+- `/afui dump` can now save the Raid tab of the Social window, for fixing its layout.
+
+## 0.99.7 Beta
 
 - **Focus frame in the Forever style**, with its own cast bar. Move it in Edit Mode.
 - **Repair automatically** at vendors that repair, with your own gold. Off until you tick it in `/afui` > Tooltips & Bags. Hold Shift to skip it once.
